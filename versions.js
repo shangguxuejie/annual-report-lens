@@ -109,11 +109,12 @@ ${locationLinks(key, i, v, j)}</div>`,
     })
     .join('');
 }
-function versionDifferences(leftKey, rightKey) {
+function versionDifferences(leftKey, rightKey, formatTime = (value) => new Date(value).toLocaleString()) {
   const a = getStateAt(leftKey),
     b = getStateAt(rightKey);
   const names = new Set([...a.parsed, ...b.parsed].map((m) => m.name));
-  const blocks = [];
+  const blocks = [],
+    comparisons = [];
   let total = 0;
   for (const name of names) {
     const sides = [a, b].map((state, k) => {
@@ -122,6 +123,7 @@ function versionDifferences(leftKey, rightKey) {
       return {
         fields: m ? historyFields(m, state.notes[i]) : {},
         metric: m,
+        note: state.notes[i] || {},
         links: m ? locationLinks(k ? rightKey : leftKey, i, m) : '',
       };
     });
@@ -141,7 +143,7 @@ function versionDifferences(leftKey, rightKey) {
         xs
           .filter((x) => !ys.some((y) => sameData(x, y)))
           .map((x) => {
-            const time = new Date(x.at).toLocaleString();
+            const time = formatTime(x.at);
             if (prop === 'versions')
               return (
                 time +
@@ -168,6 +170,7 @@ function versionDifferences(leftKey, rightKey) {
       changed.push([label + '（各自独有）', only(left, right) || '无', only(right, left) || '无']);
     }
     if (!changed.length) continue;
+    comparisons.push({ name, sides, changed });
     total += changed.length;
     blocks.push(`<details open><summary>${esc(name)} · ${!l.metric ? '新增' : !r.metric ? '移除' : changed.length + ' 处差异'}</summary>
  <div class="grid"><div>起始版　${l.links}</div><div>目标版　${r.links}</div></div>
@@ -178,6 +181,8 @@ function versionDifferences(leftKey, rightKey) {
   if (!sameData(a.checkpoints, b.checkpoints)) controls.push('共同导出版本记录不同');
   if (a.parsed[a.current].name !== b.parsed[b.current].name) controls.push('上次查看的指标不同');
   return {
+    comparisons,
+    controls,
     summary: blocks.length + ' 项指标 · ' + total + ' 处差异',
     html:
       blocks.join('') +
@@ -194,6 +199,7 @@ function displayVersion() {
   for (const o of $('toVersion').options) o.disabled = o.value === key;
   if (key === target) $('toVersion').value = '';
   const diff = target && target !== key ? versionDifferences(key, target) : null;
+  $('diffExports').hidden = !diff;
   $('timeSummary').textContent = diff
     ? diff.summary
     : progressOf(state) + ' · ' + state.parsed[state.current].name;

@@ -28,6 +28,16 @@
 旧项目没有记录过的完整历史无法补建。可从当前状态手动保存第一版，或从下一次合并开始自动记录。版本数量增加会占用更多浏览器存储，建议定期打包备份。删除本机项目也会删除其版本列表。
 
 
+## 导出版本差异报告
+
+在“版本历史”中选择起始版和不同的“对比目标”，点击“导出差异 Excel”或“导出差异 PDF”。可任选两个已保存版本，也可与当前工作区比较。导出在本机完成，不会改变版本或复核状态。
+
+- 报告只展开有差异的指标，按所选方向并列展示 A、B 两份报告的前后值、单位、截止日、统计范围、口径判断、复核笔记和 PDF 文件页码。星号标出变化字段。无差异时也能导出结果。
+- Excel 包含报告概览、指标对照、口径与字段、修改明细四张表。PDF 可检索中文，适合打印。若要批量修改后导回，请使用原有的复核 Excel。差异报告不含原始 PDF，分享完整项目请使用项目 ZIP。
+- 修改明细列出仅存在于一方的修订，保留原修改方向，反向比较或回滚时可核对记录所属版本。时间统一为 UTC。直接在页面写笔记或勾选复核状态前，可先填“复核人”，两个字段分别保留最近一次编辑的署名和时间。署名由用户填写，旧版本缺失的记录无法补建，报告会标注“未记录”或“未署名”。
+
+PDF 导出使用随包附带的 pdfmake 和 Noto Sans SC 字体，许可见 vendor/PDFMAKE-LICENSE 和 vendor/NOTO-LICENSE。
+
 ## 合并多人复核
 
 1. 主持人从已保存的报告对打包，向各位研究者分发同一个项目 ZIP。新版工具会在导出时保存共同版本。每位研究者导入该包，复核后再打包回传。
@@ -93,6 +103,7 @@ python -X utf8 tests/roundtrip.py
 python -X utf8 tests/projects.py
 python -X utf8 tests/merge.py
 python -X utf8 tests/versions.py
+python -X utf8 tests/reports.py
 ~~~
 
 测试通过界面读取完整的 275 页 KPMG 与 133 页安永报告，检查 11 组匹配、22 个值及其页码、日期、单位和高亮渲染。另以合成中文表格验证当期列在右侧、万元与元、合并与母公司的差异。
@@ -110,7 +121,8 @@ python -X utf8 tests/versions.py
 vendor 内置 JSZip 3.10.2，许可见 vendor/JSZIP-LICENSE。另含 ExcelJS 4.4.0 用于离线生成工作簿，许可见 vendor/EXCELJS-LICENSE。另含 Tesseract.js 6.0.1、Tesseract.js Core 6.1.2 和中英文 tessdata 快速模型，见 vendor/TESSERACT-LICENSE 及相关 LICENSE.txt。另含 PDF.js 5.4.624 和 Adobe CMap，许可见 vendor/LICENSE 和 vendor/CMAPS-LICENSE。仅重新构建依赖时需要 Node.js，在仓库根目录执行以下命令。
 
 ~~~sh
-npm install --prefix .work jszip@3.10.2 exceljs@4.4.0 pdfjs-dist@5.4.624 esbuild@0.28.2 tesseract.js@6.0.1 tesseract.js-core@6.1.2 "@tesseract.js-data/eng@1.0.0" "@tesseract.js-data/chi_sim@1.0.0"
+python -m pip install fonttools
+npm install --prefix .work pdfmake@0.2.20 "@fontsource/noto-sans-sc@5.3.2" jszip@3.10.2 exceljs@4.4.0 pdfjs-dist@5.4.624 esbuild@0.28.2 tesseract.js@6.0.1 tesseract.js-core@6.1.2 "@tesseract.js-data/eng@1.0.0" "@tesseract.js-data/chi_sim@1.0.0"
 node build.cjs
 ~~~
 

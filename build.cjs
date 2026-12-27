@@ -53,3 +53,9 @@ fs.copyFileSync(modules + 'exceljs/dist/exceljs.min.js', 'vendor/exceljs.min.js'
 fs.copyFileSync(modules + 'exceljs/LICENSE', 'vendor/EXCELJS-LICENSE');
 fs.copyFileSync(modules + 'jszip/dist/jszip.min.js', 'vendor/jszip.min.js');
 fs.copyFileSync(modules + 'jszip/LICENSE.markdown', 'vendor/JSZIP-LICENSE');
+const fontRoot = modules + '@fontsource/noto-sans-sc/';
+fs.copyFileSync(modules + 'pdfmake/build/pdfmake.min.js', 'vendor/pdfmake.min.js');
+fs.copyFileSync(modules + 'pdfmake/LICENSE', 'vendor/PDFMAKE-LICENSE');
+fs.copyFileSync(fontRoot + 'LICENSE', 'vendor/NOTO-LICENSE');
+// Convert the packaged WOFFs to TrueType before embedding them in PDFs.
+require('node:child_process').execFileSync('python', ['build_fonts.py']);

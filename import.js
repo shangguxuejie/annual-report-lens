@@ -332,6 +332,12 @@ $('applyImport').onclick = async () => {
       ];
       next[e.index] = revised;
       notes[e.index] = e.note;
+      const previous = sessionNotes[e.index] || {};
+      for (const field of ['text', 'done']) {
+        if (previous.edits?.[field] && previous[field] === e.note[field]) {
+          (e.note.edits ??= {})[field] = previous.edits[field];
+        }
+      }
     }
     const entry = entries.find((x) => x.id === activeId);
     const update = { ...entry, parsed: next, notes, current: batch.edits[0].index };

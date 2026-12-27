@@ -721,6 +721,21 @@
         max-height: 42vh;
       }
     }
+    #diffExports[hidden] {
+      display: none;
+    }
+    #diffExports {
+      gap: 7px;
+    }
+    #diffExports button {
+      font-size: 13px;
+      padding: 7px 10px;
+    }
+    #noteBy {
+      width: 160px;
+      padding: 5px 8px;
+      display: inline;
+    }
   </style>
   <header>
     <div>
@@ -791,7 +806,12 @@
             ><label>对比目标<select id="toVersion"></select></label>
           </div>
           <div class="row" style="margin: 12px 0">
-            <b id="timeSummary"></b><button id="restoreVersion">恢复此版本</button>
+            <b id="timeSummary"></b>
+            <div id="diffExports" class="row" hidden>
+              <button id="diffExcel">导出差异 Excel</button
+              ><button id="diffPdf" class="primary">导出差异 PDF</button>
+            </div>
+            <button id="restoreVersion">恢复此版本</button>
           </div>
           <div id="timeContent"></div>
         </section>
@@ -1179,13 +1199,25 @@
  ${versionArchive(m)}${revisionHistory(m)}<section class="box matrix"><h2>口径核对</h2><p class="summary">${esc(m.reason)}</p>
  <div class="line head"><span>核对维度</span><span>A　${esc(a.org)}</span><span>B　${esc(b.org)}</span><span>判断</span></div>
  ${rows.map(([k, x, y, z]) => `<div class="line"><b>${k}</b><span data-side="A">${esc(x)}</span><span data-side="B">${esc(y)}</span><b class="${['同类', '一致'].includes(z) ? 'ok' : ''}">${z}</b></div>`).join('')}</section>
- <div class="box"><div class="row"><h2>复核笔记</h2><label style="margin:0"><input style="display:inline;width:auto" id="done" type="checkbox" ${note.done ? 'checked' : ''}> 已复核</label></div>
+ <div class="box"><div class="row"><h2>复核笔记</h2>${automatic ? '<input id="noteBy" aria-label="笔记与复核署名" placeholder="复核人（可选）" maxlength="80" value="' + esc(reviewerName) + '">' : ''}<label style="margin:0"><input style="display:inline;width:auto" id="done" type="checkbox" ${note.done ? 'checked' : ''}> 已复核</label></div>
  <textarea id="memo" rows="2" placeholder="记录调整方法、疑问或补充证据…">${esc(note.text)}</textarea><small id="saved">${automatic ? '原始 PDF 和复核笔记保存在本机，保存状态见页首。' : stored ? '仅保存在当前浏览器，可导出全部指标与笔记。' : '浏览器存储不可用，请及时导出。'}</small></div>
  <footer class="muted">${m.auto ? (m.history?.length ? '已保留原始识别值。请核对修订后数值并重新确认复核状态。' : '自动结果来自表格坐标与关键词，未核实的范围需人工确认。') : '范围判断来自人工核读。'}工具按所填日期、单位和范围标签提示差异，不验证会计政策或期间长度。若 PDF 未自动跳页，请按 PDF 页码定位。</footer>`;
       if ($('correct')) $('correct').onclick = openRevision;
       if ($('edit')) $('edit').onclick = () => openForm(true);
-      $('memo').oninput = $('done').onchange = () => {
+      if ($('noteBy'))
+        $('noteBy').oninput = (e) => {
+          reviewerName = e.target.value;
+        };
+      $('memo').oninput = $('done').onchange = (event) => {
+        const previous = records()[current] || {};
         records()[current] = { text: $('memo').value, done: $('done').checked };
+        if (automatic) {
+          const field = event.target.id === 'memo' ? 'text' : 'done';
+          records()[current].edits = {
+            ...previous.edits,
+            [field]: { author: reviewerName.trim() || '未署名', at: new Date().toISOString() },
+          };
+        }
         if (!automatic) save();
         else saveReview();
         menu();
@@ -1365,6 +1397,7 @@
   <script src="project.js"></script>
   <script src="merge.js"></script>
   <script src="versions.js"></script>
+  <script src="reports.js"></script>
   <script>
     render();
     restoreLibrary();

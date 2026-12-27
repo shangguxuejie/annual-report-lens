@@ -109,7 +109,13 @@ $('revForm').onsubmit = (e) => {
       changes.push({ side: '两侧', label: '复核状态', before: '已复核', after: '待复核' });
     next.history = [...(m.history || []), { at: new Date().toISOString(), author, why, changes }];
     parsed[current] = next;
-    sessionNotes[current] = { ...sessionNotes[current], done: false };
+    const oldNote = sessionNotes[current] || {};
+    sessionNotes[current] = { ...oldNote, done: false };
+    if (oldNote.done && oldNote.edits) {
+      const edits = { ...oldNote.edits };
+      delete edits.done;
+      sessionNotes[current].edits = edits;
+    }
     $('revision').close();
     render();
     message('正在保存修订…');

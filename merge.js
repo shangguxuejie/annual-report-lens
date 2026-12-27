@@ -269,6 +269,11 @@ function resolvePlan(plan, label, at) {
       changes,
     },
   ];
+  for (const field of ['text', 'done']) {
+    const source =
+      note[field] === localNote[field] ? localNote : note[field] === remoteNote[field] ? remoteNote : null;
+    if (source?.edits?.[field]) (note.edits ??= {})[field] = source.edits[field];
+  }
   return { metric: next, note };
 }
 let mergeTask,

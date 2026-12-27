@@ -35,6 +35,16 @@ function validateProject(entry, counts) {
         (note.text === undefined || textValue(note.text)),
     );
   }
+  for (const note of Object.values(entry.notes)) {
+    if (note.edits !== undefined)
+      ensureProject(
+        plain(note.edits) &&
+          Object.values(note.edits).every(
+            (e) => plain(e) && textValue(e.author) && textValue(e.at) && Number.isFinite(Date.parse(e.at)),
+          ),
+        '复核署名或时间无效。',
+      );
+  }
   function validateSide(s, i) {
     ensureProject(
       plain(s) && s.org === entry.names[i] && s.url === s.org && !s.extra && Number.isFinite(s.value),
