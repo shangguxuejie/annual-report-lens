@@ -1,4 +1,5 @@
 $('xlsx').onclick = () => {
+  $('roundTripHelp').hidden = !(automatic && activeId);
   const count = all().filter((_, i) => records()[i]?.done).length;
   $('exportCount').textContent =
     (automatic ? '当前报告对' : '示例与手动记录') + ' · 已复核 ' + count + ' / ' + all().length + ' 项';
@@ -132,7 +133,18 @@ async function createWorkbook(items) {
     });
     (m.history || []).forEach((h, index) => {
       for (const c of h.changes)
-        changes.push([m.name, index + 1, h.at, h.author, c.side, c.label, c.before, c.after, h.why]);
+        changes.push([
+          m.name,
+          index + 1,
+          h.at,
+          h.author,
+          c.side,
+          c.label,
+          c.before,
+          c.after,
+          h.why,
+          h.source || '工具内修订',
+        ]);
     });
   }
   changes.sort((a, b) => a[2].localeCompare(b[2]));
@@ -191,11 +203,23 @@ async function createWorkbook(items) {
   makeSheet(
     book,
     '修改记录',
-    ['指标', '修订序号', '时间（UTC）', '修订人', '侧别', '修改字段', '修改前', '修改后', '修改原因'],
-    [25, 14, 31, 18, 12, 22, 38, 38, 55],
+    [
+      '指标',
+      '修订序号',
+      '时间（UTC）',
+      '修订人',
+      '侧别',
+      '修改字段',
+      '修改前',
+      '修改后',
+      '修改原因',
+      '修订来源',
+    ],
+    [25, 14, 31, 18, 12, 22, 38, 38, 55, 39],
     changes,
     'FF365685',
   );
+  if (automatic && activeId) prepareRoundTrip(book, items);
   return book.xlsx.writeBuffer();
 }
 $('excelForm').onsubmit = async (e) => {

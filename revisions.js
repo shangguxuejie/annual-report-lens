@@ -17,7 +17,7 @@ function revisionHistory(m) {
      (
        h,
        i,
-     ) => `<hr><b>第 ${m.history.length - i} 次修订　${esc(h.author)}</b>　<small>${new Date(h.at).toLocaleString()}</small>
+     ) => `<hr><b>第 ${m.history.length - i} 次修订　${esc(h.author)}${h.source ? ' · ' + esc(h.source) : ''}</b>　<small>${new Date(h.at).toLocaleString()}</small>
  <p>${esc(h.why)}</p><ul>${h.changes.map((c) => `<li>${c.side} · ${c.label}　<span class="before">${esc(c.before)}</span> → ${esc(c.after)}</li>`).join('')}</ul>`,
    )
    .join('')}</details>`;
@@ -104,23 +104,7 @@ $('revForm').onsubmit = (e) => {
         after: override || '自动判断',
       });
     if (!changes.length) throw Error('当前内容没有变化。');
-    // Re-run the same comparison rules on the corrected fields, without re-reading the PDF.
-    const idx = metrics.findIndex(([name]) => name === m.name);
-    const [next] = compare(s.map((hit) => ({ hits: { [idx]: hit } })));
-    // Snapshot the unedited metric on first write. Old IndexedDB records need no migration.
-    next.original = m.original || structuredClone(m);
-    next.override = override;
-    if (override) {
-      next.scope = override;
-      next.overrideReason = override === m.override ? m.overrideReason : why;
-      next.reason =
-        '人工判断统计范围为“' +
-        override +
-        '”。依据为' +
-        next.overrideReason +
-        '。自动提示供参考，' +
-        next.reason;
-    }
+    const next = revisedMetric(m, s, override, why);
     if (sessionNotes[current]?.done)
       changes.push({ side: '两侧', label: '复核状态', before: '已复核', after: '待复核' });
     next.history = [...(m.history || []), { at: new Date().toISOString(), author, why, changes }];
@@ -134,3 +118,25 @@ $('revForm').onsubmit = (e) => {
     $('revError').textContent = err.message;
   }
 };
+
+function revisedMetric(m, s, override, why) {
+  // Re-run the same comparison rules on the corrected fields, without re-reading the PDF.
+  const idx = metrics.findIndex(([name]) => name === m.name);
+  const [next] = compare(s.map((hit) => ({ hits: { [idx]: hit } })));
+  // Snapshot the unedited metric on first write. Old IndexedDB records need no migration.
+  next.original = m.original || structuredClone(m);
+  next.override = override;
+  if (override) {
+    next.scope = override;
+    next.overrideReason = override === m.override ? m.overrideReason : why;
+    next.reason =
+      '人工判断统计范围为“' +
+      override +
+      '”。依据为' +
+      next.overrideReason +
+      '。自动提示供参考，' +
+      next.reason;
+  }
+
+  return next;
+}
