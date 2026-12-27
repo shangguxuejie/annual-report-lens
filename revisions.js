@@ -125,6 +125,7 @@ function revisedMetric(m, s, override, why) {
   const [next] = compare(s.map((hit) => ({ hits: { [idx]: hit } })));
   // Snapshot the unedited metric on first write. Old IndexedDB records need no migration.
   next.original = m.original || structuredClone(m);
+  if (m.versions) next.versions = m.versions;
   next.override = override;
   if (override) {
     next.scope = override;

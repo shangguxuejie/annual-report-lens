@@ -6,7 +6,7 @@ const dbMessage = '本机存储不可用或空间不足，请导出 CSV。';
 function setBusy(on) {
   busy = on;
   $('importXlsx').disabled = on;
-  $('openProject').disabled = $('packProject').disabled = on;
+  $('mergeProject').disabled = $('openProject').disabled = $('packProject').disabled = on;
   if ($('correct')) $('correct').disabled = on;
   for (const key of ['parse', 'archive', 'removePair', 'fileA', 'fileB', 'ocrMode']) $(key).disabled = on;
 }
@@ -48,7 +48,7 @@ function showEntries() {
   }
   archive.hidden = !entries.length;
   archive.value = activeId || '';
-  $('packProject').hidden = $('removePair').hidden = !activeId || !automatic;
+  $('mergeProject').hidden = $('packProject').hidden = $('removePair').hidden = !activeId || !automatic;
 }
 function message(text) {
   $('storageStatus').textContent = text;

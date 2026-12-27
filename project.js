@@ -70,6 +70,20 @@ function validateProject(entry, counts) {
       ensureProject(['同类', '不同', '待核实'].includes(item.scope) && textValue(item.reason));
       item.s.forEach(validateSide);
     }
+    if (m.versions !== undefined) {
+      ensureProject(Array.isArray(m.versions));
+      for (const v of m.versions) {
+        ensureProject(
+          plain(v) &&
+            [v.id, v.label, v.at, v.text, v.scope, v.reason].every(textValue) &&
+            typeof v.done === 'boolean' &&
+            pair(v.s) &&
+            pair(v.raw),
+        );
+        v.s.forEach(validateSide);
+        v.raw.forEach(validateSide);
+      }
+    }
     if (m.override)
       ensureProject(['同类', '不同', '待核实'].includes(m.override) && textValue(m.overrideReason));
     if (m.history !== undefined) {
@@ -92,6 +106,20 @@ function validateProject(entry, counts) {
       }
     }
   }
+  if (entry.checkpoints !== undefined) {
+    ensureProject(Array.isArray(entry.checkpoints));
+    for (const c of entry.checkpoints)
+      ensureProject(
+        plain(c) &&
+          textValue(c.id) &&
+          plain(c.rows) &&
+          Object.values(c.rows).every(
+            (row) => plain(row) && Object.values(row).every((v) => textValue(v) || Number.isFinite(v)),
+          ),
+      );
+  }
+  if (entry.receipts !== undefined)
+    ensureProject(Array.isArray(entry.receipts) && entry.receipts.every(textValue));
   if (entry.extracted !== undefined) {
     ensureProject(pair(entry.extracted));
     entry.extracted.forEach((hits, i) => {
@@ -110,6 +138,7 @@ async function createProject(entry) {
   validateProject(record, counts);
   const reports = await read('reports', record.id);
   ensureProject(pair(reports), '本机原始 PDF 缺失，无法打包。');
+  await markSharedVersion(entry, record);
   const parts = [jsonBytes(record), ...reports];
   const zip = new JSZip();
   const manifest = {
@@ -248,7 +277,7 @@ function projectDialog(exporting) {
   transfer = entry ? { exporting: true, entry } : null;
   $('projectTitle').textContent = exporting ? '打包导出当前项目' : '导入研究项目';
   $('projectHelp').textContent = exporting
-    ? '未加密的 ZIP 包含两份完整 PDF、解析及 OCR 结果、原文坐标、复核笔记和修订历史。分享前请确认可以提供这些内容。'
+    ? '未加密的 ZIP 包含两份完整 PDF、解析和 OCR 结果、原文坐标、历次共享版本、双方笔记和修订历史。分享前请确认可以提供这些内容。'
     : '选择研究者分享的项目 ZIP，无需解压。仅导入可信来源的项目，现有记录会保留。';
   $('projectPicker').hidden = exporting;
   $('projectPicker').style.display = exporting ? 'none' : 'block';
@@ -256,6 +285,7 @@ function projectDialog(exporting) {
   $('projectSummary').style.whiteSpace = 'pre-wrap';
   $('projectSummary').textContent = '';
   if (entry) describeProject(entry);
+  $('mergeFromImport').hidden = true;
   $('projectGo').hidden = !entry;
   $('projectGo').textContent = exporting ? '下载项目 ZIP' : '确认导入';
   projectMessage('');
@@ -277,6 +307,7 @@ $('projectFile').onchange = async () => {
     file = $('projectFile').files[0];
   transfer = null;
   $('projectSummary').textContent = '';
+  $('mergeFromImport').hidden = true;
   $('projectGo').hidden = true;
   if (!file) return;
   projectMessage('正在校验项目内容…');
@@ -286,6 +317,7 @@ $('projectFile').onchange = async () => {
     describeProject(result.entry);
     transfer = result;
     $('projectGo').textContent = result.duplicate ? '导入为副本' : '确认导入';
+    $('mergeFromImport').hidden = !automatic || !activeId;
     $('projectGo').hidden = false;
     projectMessage(result.duplicate ? '本机已有此项目，将另存副本。' : '文件校验通过，确认后保存到本机。');
   } catch (err) {
@@ -296,7 +328,11 @@ $('projectGo').onclick = async () => {
   const task = transfer;
   if (!task || busy) return;
   setBusy(true);
-  $('projectClose').disabled = $('projectFile').disabled = $('projectGo').disabled = true;
+  $('mergeFromImport').disabled =
+    $('projectClose').disabled =
+    $('projectFile').disabled =
+    $('projectGo').disabled =
+      true;
   const previous = $('progress').textContent;
   try {
     if (task.exporting) {
@@ -321,7 +357,11 @@ $('projectGo').onclick = async () => {
       true,
     );
   } finally {
-    $('projectClose').disabled = $('projectFile').disabled = $('projectGo').disabled = false;
+    $('mergeFromImport').disabled =
+      $('projectClose').disabled =
+      $('projectFile').disabled =
+      $('projectGo').disabled =
+        false;
     setBusy(false);
   }
 };

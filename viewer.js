@@ -124,16 +124,14 @@ $('detail').addEventListener('click', (e) => {
   const i = +button.dataset.source,
     metric = parsed[current],
     hit = button.hasAttribute('data-original') ? metric.original.s[i] : metric.s[i];
-  const manualPage = !!metric.original && hit.page !== metric.original.s[i].page;
+  openEvidence(metric.name, i, hit, metric.original?.s[i] || hit);
+});
+function openEvidence(name, i, hit, original) {
+  const manualPage = hit.page !== original.page;
   source = { doc: documents[i].doc, pages: documents[i].pages, manualPage, hit };
   $('filename').textContent =
-    hit.org +
-    ' · ' +
-    parsed[current].name +
-    '　' +
-    hit.value.toLocaleString() +
-    (manualPage ? ' · 人工页码，无行高亮' : '');
+    hit.org + ' · ' + name + '　' + hit.value.toLocaleString() + (manualPage ? ' · 人工页码，无行高亮' : '');
   $('locate').textContent = manualPage ? '回到修订页' : '回到高亮行';
   $('viewer').showModal();
   view(hit.page);
-});
+}

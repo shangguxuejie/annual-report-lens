@@ -548,6 +548,83 @@
     #pairInfo {
       overflow-wrap: anywhere;
     }
+
+    #mergeDialog {
+      width: min(980px, 96vw);
+      max-height: 92vh;
+    }
+    #mergeDialog p,
+    .evidence {
+      overflow-wrap: anywhere;
+    }
+    #mergeMessage {
+      margin: 12px 0;
+    }
+    #mergeList {
+      overflow: auto;
+      max-height: 50vh;
+    }
+    #mergeList details {
+      padding: 10px 12px;
+      border-top: 1px solid #dfe5ea;
+    }
+    #mergeList summary,
+    .evidence summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #087868;
+    }
+    #mergeList button,
+    .evidence button {
+      padding: 4px 8px;
+      font-size: 12px;
+      margin: 4px 6px 4px 0;
+    }
+    #mergeBar[hidden] {
+      display: none;
+    }
+    #mergeBar {
+      border-top: 1px solid #dfe5ea;
+      padding-top: 12px;
+    }
+    #mergeApply:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .delta {
+      padding: 10px 12px;
+      margin: 8px 0;
+      background: #f3f7fa;
+      border-radius: 8px;
+      overflow-wrap: anywhere;
+    }
+    .delta.conflict {
+      background: #fff5e3;
+      border-left: 3px solid #d78b1b;
+    }
+    .delta .grid {
+      margin: 6px 0;
+      white-space: pre-wrap;
+    }
+    .delta select {
+      padding: 5px 10px;
+    }
+    .evidence {
+      margin: 14px 0;
+    }
+    .evidence section {
+      border-top: 1px solid #dfe5ea;
+      padding: 12px 0;
+      white-space: pre-wrap;
+    }
+    @media (max-width: 650px) {
+      #mergeList {
+        max-height: 42vh;
+      }
+      .delta .grid {
+        gap: 4px;
+      }
+    }
   </style>
   <header>
     <div>
@@ -563,7 +640,8 @@
       <div class="row">
         <h2>上传年报 · 自动对读</h2>
         <div class="row">
-          <button id="openProject">导入项目</button><button id="packProject" hidden>打包导出项目</button>
+          <button id="mergeProject" hidden>合并复核</button><button id="openProject">导入项目</button
+          ><button id="packProject" hidden>打包导出项目</button>
         </div>
       </div>
       <div class="row" style="margin-top: 8px">
@@ -593,6 +671,22 @@
         <small id="storageStatus" role="status"></small>
       </div>
     </section>
+    <dialog id="mergeDialog">
+      <div class="row">
+        <h2>合并多人复核</h2>
+        <button id="mergeCancel">取消</button>
+      </div>
+      <p class="muted" id="mergePair"></p>
+      <div class="grid">
+        <label>选择一份回传项目 ZIP<input type="file" id="mergeFile" accept=".zip,application/zip" /></label>
+        <label>回传人或版本名<input id="reviewer" maxlength="100" placeholder="默认使用文件名" /></label>
+      </div>
+      <p id="mergeMessage" role="status"></p>
+      <div id="mergeList"></div>
+      <div class="row" id="mergeBar" hidden>
+        <span id="remaining"></span><button class="primary" id="mergeApply">确认合并</button>
+      </div>
+    </dialog>
     <dialog id="projectDialog" style="max-width: 620px">
       <div class="row">
         <h2 id="projectTitle">导入项目</h2>
@@ -605,6 +699,7 @@
       <div id="projectSummary" style="margin: 18px 0; overflow-wrap: anywhere"></div>
       <div class="row">
         <small id="projectStatus" aria-live="polite"></small
+        ><button id="mergeFromImport" hidden>与当前项目合并</button
         ><button id="projectGo" class="primary" hidden></button>
       </div>
     </dialog>
@@ -945,7 +1040,7 @@
  ${s.extra ? `<a href="${link(s, s.extra)}" target="_blank" rel="noopener noreferrer">附注 · PDF 第 ${s.extra} 页 ↗</a>` : ''}</article>`,
    )
    .join('')}</div>
- ${revisionHistory(m)}<section class="box matrix"><h2>口径核对</h2><p class="summary">${esc(m.reason)}</p>
+ ${versionArchive(m)}${revisionHistory(m)}<section class="box matrix"><h2>口径核对</h2><p class="summary">${esc(m.reason)}</p>
  <div class="line head"><span>核对维度</span><span>A　${esc(a.org)}</span><span>B　${esc(b.org)}</span><span>判断</span></div>
  ${rows.map(([k, x, y, z]) => `<div class="line"><b>${k}</b><span data-side="A">${esc(x)}</span><span data-side="B">${esc(y)}</span><b class="${['同类', '一致'].includes(z) ? 'ok' : ''}">${z}</b></div>`).join('')}</section>
  <div class="box"><div class="row"><h2>复核笔记</h2><label style="margin:0"><input style="display:inline;width:auto" id="done" type="checkbox" ${note.done ? 'checked' : ''}> 已复核</label></div>
@@ -1132,6 +1227,7 @@
   <script src="import.js"></script>
   <script src="vendor/jszip.min.js"></script>
   <script src="project.js"></script>
+  <script src="merge.js"></script>
   <script>
     render();
     restoreLibrary();
