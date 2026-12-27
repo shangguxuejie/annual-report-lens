@@ -96,7 +96,7 @@ async function view(pageNo) {
     if (id !== version) return;
     let center = 0,
       horizontal = 0;
-    if (pageNo === hit.page) {
+    if (pageNo === hit.page && !source.manualPage) {
       const [x, y, r, b] = hit.frame
         ? hit.box.map((z, k) => (k % 2 ? v.height * (1 - z / hit.frame[1]) : (v.width * z) / hit.frame[0]))
         : v.convertToViewportRectangle(hit.box);
@@ -122,9 +122,18 @@ $('detail').addEventListener('click', (e) => {
   const button = e.target.closest('[data-source]');
   if (!button) return;
   const i = +button.dataset.source,
-    hit = parsed[current].s[i];
-  source = { doc: documents[i].doc, pages: documents[i].pages, hit };
-  $('filename').textContent = hit.org + ' · ' + parsed[current].name + '　' + hit.value.toLocaleString();
+    metric = parsed[current],
+    hit = button.hasAttribute('data-original') ? metric.original.s[i] : metric.s[i];
+  const manualPage = !!metric.original && hit.page !== metric.original.s[i].page;
+  source = { doc: documents[i].doc, pages: documents[i].pages, manualPage, hit };
+  $('filename').textContent =
+    hit.org +
+    ' · ' +
+    parsed[current].name +
+    '　' +
+    hit.value.toLocaleString() +
+    (manualPage ? ' · 人工页码，无行高亮' : '');
+  $('locate').textContent = manualPage ? '回到修订页' : '回到高亮行';
   $('viewer').showModal();
   view(hit.page);
 });

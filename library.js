@@ -5,6 +5,7 @@ let db,
 const dbMessage = '本机存储不可用或空间不足，请导出 CSV。';
 function setBusy(on) {
   busy = on;
+  if ($('correct')) $('correct').disabled = on;
   for (const key of ['parse', 'archive', 'removePair', 'fileA', 'fileB', 'ocrMode']) $(key).disabled = on;
 }
 function database() {
@@ -78,6 +79,7 @@ async function saveReview() {
     message(dbMessage);
     return;
   }
+  entry.parsed = parsed;
   entry.notes = sessionNotes;
   entry.current = current;
   try {

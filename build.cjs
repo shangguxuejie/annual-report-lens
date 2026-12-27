@@ -49,3 +49,5 @@ fs.writeFileSync('vendor/ocr-data.js', 'const ocrAssets=' + JSON.stringify(asset
 for (const file of ['tesseract.min.js', 'tesseract.min.js.LICENSE.txt', 'worker.min.js.LICENSE.txt'])
   fs.copyFileSync(tess + file, 'vendor/' + file);
 fs.copyFileSync(modules + 'tesseract.js-core/LICENSE', 'vendor/TESSERACT-LICENSE');
+fs.copyFileSync(modules + 'exceljs/dist/exceljs.min.js', 'vendor/exceljs.min.js');
+fs.copyFileSync(modules + 'exceljs/LICENSE', 'vendor/EXCELJS-LICENSE');

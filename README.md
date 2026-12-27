@@ -20,6 +20,15 @@
 
 结果是候选值。无清晰列头时可能按数字顺序选列。复杂表头、多栏、特殊字体、跨页附注和非标准行名可能造成错选或漏提。请对照原表复核期间长度、金额和分类。加密文件需先解锁。
 
+### 人工修订与 Excel
+
+1. 在自动解析结果里选择指标，点击“人工修订”。文字层与 OCR 都可以更正数值、单位、日期、页码、短摘和统计范围。每个字段下方显示最初识别的内容。可以手动指定范围判断，也可以让工具根据当前字段重新判断。
+2. 填写修改原因，修订人可选。保存后会保留原始结果，逐项记录时间、修订人、修改前后内容和原因。修改过的指标自动回到待复核状态，已有笔记保留。展开“修改记录”可查看历次差异。选择“填回原始识别结果”后再保存，恢复操作也会留下记录。
+3. 页码如有更正，当前页入口会打开修订后的页面。原始高亮仍可通过“原识别页”查阅。工具不推断新页面的行坐标。
+4. 核对后勾选“已复核”。点击“导出 Excel”，选择仅已复核或全部指标。只导出当前报告对，搜索框不会缩小范围。工作簿包含“复核结果”“原始识别”和“修改记录”。修订时间以 UTC 导出，页面显示本地时间。报告引用以文件名及页码记录，不嵌入 PDF。CSV 仍可导出当前值。
+
+修订历史与对读记录一同保存在本机。删除记录会同时删除修订历史。复核笔记保留最新文本，逐字段修改日志针对识别结果的人工修订。
+
 ### 自动解析验证与依赖
 
 执行 tests/verify.py 后再运行以下测试。
@@ -27,16 +36,20 @@
 ~~~sh
 python -X utf8 tests/automatic.py
 python -X utf8 tests/scans.py
+python -m pip install openpyxl
+python -X utf8 tests/revisions.py
 ~~~
 
 测试通过界面读取完整的 275 页 KPMG 与 133 页安永报告，检查 11 组匹配、22 个值及其页码、日期、单位和高亮渲染。另以合成中文表格验证当期列在右侧、万元与元、合并与母公司的差异。
 
 扫描测试在离线浏览器中使用两份报告的利润表图片页和合成中文扫描表，检查数值、保存、刷新、切换、删除及重新打开原文。
 
-vendor 内置 Tesseract.js 6.0.1、Tesseract.js Core 6.1.2 和中英文 tessdata 快速模型，见 vendor/TESSERACT-LICENSE 及相关 LICENSE.txt。另含 PDF.js 5.4.624 和 Adobe CMap，许可见 vendor/LICENSE 和 vendor/CMAPS-LICENSE。仅重新构建依赖时需要 Node.js，在仓库根目录执行以下命令。
+修订测试覆盖两次修改、刷新恢复、恢复原值、修改来源页以及读回下载的 Excel 文件。
+
+vendor 内置 ExcelJS 4.4.0 用于离线生成工作簿，许可见 vendor/EXCELJS-LICENSE。另含 Tesseract.js 6.0.1、Tesseract.js Core 6.1.2 和中英文 tessdata 快速模型，见 vendor/TESSERACT-LICENSE 及相关 LICENSE.txt。另含 PDF.js 5.4.624 和 Adobe CMap，许可见 vendor/LICENSE 和 vendor/CMAPS-LICENSE。仅重新构建依赖时需要 Node.js，在仓库根目录执行以下命令。
 
 ~~~sh
-npm install --prefix .work pdfjs-dist@5.4.624 esbuild@0.28.2 tesseract.js@6.0.1 tesseract.js-core@6.1.2 "@tesseract.js-data/eng@1.0.0" "@tesseract.js-data/chi_sim@1.0.0"
+npm install --prefix .work exceljs@4.4.0 pdfjs-dist@5.4.624 esbuild@0.28.2 tesseract.js@6.0.1 tesseract.js-core@6.1.2 "@tesseract.js-data/eng@1.0.0" "@tesseract.js-data/chi_sim@1.0.0"
 node build.cjs
 ~~~
 

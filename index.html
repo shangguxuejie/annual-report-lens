@@ -452,12 +452,82 @@
         display: none;
       }
     }
+
+    .revisions {
+      margin: 14px 0;
+      overflow-wrap: anywhere;
+    }
+    .revisions summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #087868;
+    }
+    .revisions li {
+      margin-top: 10px;
+    }
+    .revisions .before {
+      color: #8f4611;
+    }
+    #revSides > div {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    #revSides small {
+      display: block;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    #revSides textarea {
+      margin-top: 0;
+    }
+    #revError,
+    #excelError {
+      color: #992e20;
+    }
+    #revForm h3 {
+      margin-top: 10px;
+    }
+    #revForm label {
+      margin-top: 6px;
+    }
+    #revForm input,
+    #revForm textarea,
+    #revForm select {
+      padding: 5px 9px;
+    }
+    #revForm > div:last-of-type {
+      position: sticky;
+      bottom: -24px;
+      background: white;
+      padding: 10px 0;
+      border-top: 1px solid #dfe5ea;
+    }
+    #revError {
+      display: block;
+    }
+    #revision {
+      max-height: 92vh;
+    }
+    #revForm label input,
+    #revForm textarea,
+    #revForm select {
+      color: #192f42;
+    }
+    @media (max-width: 650px) {
+      header > div {
+        flex-wrap: wrap;
+      }
+      #revForm button {
+        padding: 7px 10px;
+      }
+    }
   </style>
   <header>
     <div>
       <div class="brand"><i class="logo"></i>年报对读 <small>REPORT LENS</small></div>
       <div class="row">
-        <button id="export">↓ 导出 CSV</button><button class="primary" id="add">＋ 新增对读</button>
+        <button id="xlsx">↓ 导出 Excel</button><button id="export">CSV</button
+        ><button class="primary" id="add">＋ 新增对读</button>
       </div>
     </div>
   </header>
@@ -516,6 +586,59 @@
       <section id="detail"></section>
     </div>
   </main>
+
+  <dialog id="revision">
+    <form id="revForm">
+      <div class="row">
+        <h2 id="revTitle"></h2>
+        <button type="button" onclick="this.closest('dialog').close()">取消</button>
+      </div>
+      <p class="muted">保存后此指标需要重新复核。原始识别值和原页高亮会保留。</p>
+      <div class="grid" id="revSides"></div>
+      <div class="grid">
+        <label
+          >统计范围判断<select id="verdict">
+            <option value="">按当前字段自动判断</option>
+            <option>待核实</option>
+            <option>同类</option>
+            <option>不同</option>
+          </select></label
+        ><label>修订人（可选）<input id="author" maxlength="80" /></label>
+      </div>
+      <label
+        >修改原因或依据<textarea
+          id="why"
+          rows="2"
+          required
+          maxlength="2000"
+          placeholder="例如，核对当期列后更正了小数点位置"
+        ></textarea>
+      </label>
+      <small role="alert" id="revError"></small>
+      <div class="row">
+        <button id="resetOriginal" type="button">填回原始识别结果</button
+        ><button class="primary" id="commitEdit">保存修订</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="exportDialog" style="max-width: 480px">
+    <form id="excelForm">
+      <h2>导出 Excel 工作簿</h2>
+      <p id="exportCount" class="muted"></p>
+      <label
+        >导出范围<select id="subset">
+          <option value="done">仅已复核指标</option>
+          <option value="all">全部指标（含待复核）</option>
+        </select></label
+      >
+      <p class="sub">包含复核结果、原始识别和修改记录三个工作表。原始 PDF 保留在本机。</p>
+      <div class="row" style="margin-top: 20px">
+        <button type="button" onclick="this.closest('dialog').close()">取消</button
+        ><button id="downloadExcel" class="primary">下载 .xlsx</button>
+      </div>
+      <small role="alert" id="excelError"></small>
+    </form>
+  </dialog>
   <dialog id="modal">
     <form id="form">
       <div class="row">
@@ -671,6 +794,7 @@
       if (a.unit !== b.unit) return ['gray', '需换算单位'];
       if (m.auto && a.date !== b.date && ![a.date, b.date].includes('未识别'))
         return ['amber', m.kind === '时点' ? '时点错位' : '期间错位'];
+      if (m.auto && [a.date, b.date].includes('未识别')) return ['gray', '日期待核实'];
       if (m.scope === '待核实') return ['gray', '范围待核实'];
       if (a.date !== b.date) return ['amber', m.kind === '时点' ? '时点错位' : '期间错位'];
       return ['green', '所填条件一致'];
@@ -742,7 +866,7 @@
         ['统计范围', a.scope, b.scope, m.scope],
       ];
       $('detail').innerHTML = `
- <div class="intro row"><div><div class="eyebrow">${m.auto ? 'PDF　 /　 自动提取' : m.en ? 'NL　 /　 FY 2024–25' : '自定义对读'}</div><h1>${esc(m.name)}</h1></div><div class="row">${!m.en ? '<button id="edit">编辑</button>' : ''}<span class="pill ${color}">${result}</span></div></div>
+ <div class="intro row"><div><div class="eyebrow">${m.auto ? (m.history?.length ? 'PDF　 /　 已修订 ' + m.history.length + ' 次' : 'PDF　 /　 自动提取') : m.en ? 'NL　 /　 FY 2024–25' : '自定义对读'}</div><h1>${esc(m.name)}</h1></div><div class="row">${m.auto ? '<button id="correct" ' + (busy ? 'disabled' : '') + '>人工修订</button>' : !m.en ? '<button id="edit">编辑</button>' : ''}<span class="pill ${color}">${result}</span></div></div>
  <div class="grid">${m.s
    .map(
      (
@@ -750,17 +874,19 @@
        i,
      ) => `<article class="box card"><div class="row"><h3>${esc(s.org)}</h3><small>${s.frame ? 'OCR · 请核对数字　' : ''}${i ? 'B' : 'A'}</small></div>
  <div class="number">${Number(s.value).toLocaleString('en-US', { maximumFractionDigits: 10 })} <small>${esc(s.unit)}</small></div>
+ ${m.original ? '<small>原始识别值　' + esc(m.original.s[i].value) + ' ' + esc(m.original.s[i].unit) + '</small>' : ''}
  <div class="muted">${date}　${esc(s.date)}</div><div class="excerpt">${esc(s.quote)}</div>
- <div class="row">${m.auto ? '<button data-source="' + i + '">定位原文 · PDF 第 ' + s.page + ' 页 ↗</button>' : `<a href="${link(s, s.page)}" target="_blank" rel="noopener noreferrer">查看原文 · PDF 第 ${s.page} 页 ↗</a>${m.en ? '<small>印刷页 ' + (s.page - (i ? 0 : 1)) + '</small>' : ''}`}</div>
+ <div class="row">${m.auto ? '<button data-source="' + i + '">定位原文 · PDF 第 ' + s.page + ' 页 ↗</button>' + (m.original && s.page !== m.original.s[i].page ? '<button data-source="' + i + '" data-original>原识别页 ' + m.original.s[i].page + '</button>' : '') : `<a href="${link(s, s.page)}" target="_blank" rel="noopener noreferrer">查看原文 · PDF 第 ${s.page} 页 ↗</a>${m.en ? '<small>印刷页 ' + (s.page - (i ? 0 : 1)) + '</small>' : ''}`}</div>
  ${s.extra ? `<a href="${link(s, s.extra)}" target="_blank" rel="noopener noreferrer">附注 · PDF 第 ${s.extra} 页 ↗</a>` : ''}</article>`,
    )
    .join('')}</div>
- <section class="box matrix"><h2>口径核对</h2><p class="summary">${esc(m.reason)}</p>
+ ${revisionHistory(m)}<section class="box matrix"><h2>口径核对</h2><p class="summary">${esc(m.reason)}</p>
  <div class="line head"><span>核对维度</span><span>A　${esc(a.org)}</span><span>B　${esc(b.org)}</span><span>判断</span></div>
  ${rows.map(([k, x, y, z]) => `<div class="line"><b>${k}</b><span data-side="A">${esc(x)}</span><span data-side="B">${esc(y)}</span><b class="${['同类', '一致'].includes(z) ? 'ok' : ''}">${z}</b></div>`).join('')}</section>
  <div class="box"><div class="row"><h2>复核笔记</h2><label style="margin:0"><input style="display:inline;width:auto" id="done" type="checkbox" ${note.done ? 'checked' : ''}> 已复核</label></div>
  <textarea id="memo" rows="2" placeholder="记录调整方法、疑问或补充证据…">${esc(note.text)}</textarea><small id="saved">${automatic ? '原始 PDF 和复核笔记保存在本机，保存状态见页首。' : stored ? '仅保存在当前浏览器，可导出全部指标与笔记。' : '浏览器存储不可用，请及时导出。'}</small></div>
- <footer class="muted">${m.auto ? '自动结果来自表格坐标与关键词，未核实的范围需人工确认。' : '范围判断来自人工核读。'}工具按所填日期、单位和范围标签提示差异，不验证会计政策或期间长度。若 PDF 未自动跳页，请按 PDF 页码定位。</footer>`;
+ <footer class="muted">${m.auto ? (m.history?.length ? '已保留原始识别值。请核对修订后数值并重新确认复核状态。' : '自动结果来自表格坐标与关键词，未核实的范围需人工确认。') : '范围判断来自人工核读。'}工具按所填日期、单位和范围标签提示差异，不验证会计政策或期间长度。若 PDF 未自动跳页，请按 PDF 页码定位。</footer>`;
+      if ($('correct')) $('correct').onclick = openRevision;
       if ($('edit')) $('edit').onclick = () => openForm(true);
       $('memo').oninput = $('done').onchange = () => {
         records()[current] = { text: $('memo').value, done: $('done').checked };
@@ -935,6 +1061,9 @@
   <script src="ocr.js"></script>
   <script src="library.js"></script>
   <script src="viewer.js"></script>
+  <script src="revisions.js"></script>
+  <script src="vendor/exceljs.min.js"></script>
+  <script src="excel.js"></script>
   <script>
     render();
     restoreLibrary();
