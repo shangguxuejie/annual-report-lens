@@ -71,9 +71,8 @@ function fieldValue(row, n, key, i) {
     if (!raw || raw === unknown) return unknown;
     const match = /^(\d{4})[-年/](\d{1,2})[-月/](\d{1,2})日?$/.exec(raw);
     if (match) {
-      const date = [match[1], match[2].padStart(2, '0'), match[3].padStart(2, '0')].join('-');
-      const day = new Date(date);
-      if (Number.isFinite(+day) && day.toISOString().startsWith(date + 'T')) return date;
+      const date = calendarDate(match[1], match[2], match[3]);
+      if (date) return date;
     }
     throw Error(addr + ' 日期请使用 YYYY-MM-DD。');
   }

@@ -40,12 +40,12 @@ function changeLog(sides) {
         reportVersions[i],
         '两侧',
         label,
-        fmtValue(sides[0].fields[label]),
-        fmtValue(sides[1].fields[label]),
+        '未记录',
+        fmtValue(side.fields[label]),
         stamp.author,
         reportTime(stamp.at),
         '页面复核',
-        '该版本的最近一次编辑',
+        '该版本的最近一次编辑，仅记录该版内容，修改前的值未知',
       ]);
     }
     if (!logged && !stamped)

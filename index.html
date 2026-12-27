@@ -1146,7 +1146,7 @@
       let b = e.target.closest('button');
       if (b) {
         current = +b.dataset.i;
-        if (automatic) saveReview();
+        if (automatic) saveReview(true);
         render();
       }
     };

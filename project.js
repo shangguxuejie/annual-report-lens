@@ -166,6 +166,7 @@ function validateProject(entry, counts) {
 async function createProject(entry) {
   // Capture unsaved in-memory corrections as well as persisted PDF bytes.
   const record = structuredClone({ ...entry, parsed, notes: sessionNotes, current });
+  delete record.writeId; // Local concurrency metadata never travels with a project.
   const counts = documents.map((f) => f.doc.numPages);
   validateProject(record, counts);
   const reports = await read('reports', record.id);
@@ -261,7 +262,12 @@ async function installProject({ entry, buffers, counts, duplicate }) {
       fresh.push(await extract(file, i, true));
       ensureProject(fresh[i].doc.numPages === counts[i], '原始 PDF 页数与项目不符。');
     }
-    const copy = { ...entry, id: duplicate ? crypto.randomUUID() : entry.id, importedAt: Date.now() };
+    const copy = {
+      ...entry,
+      id: duplicate ? crypto.randomUUID() : entry.id,
+      writeId: crypto.randomUUID(),
+      importedAt: Date.now(),
+    };
     if (!copy.timeline?.length) copy.timeline = [snapshot(copy, '导入时的项目状态')];
     // add() rejects an ID collision, including another tab importing during preview.
     await transaction(['reviews', 'reports', 'settings'], 'readwrite', (store) => {

@@ -68,6 +68,7 @@ async function storePair(files) {
     const buffers = await Promise.all(files.map((f) => f.arrayBuffer()));
     const entry = {
       id,
+      writeId: crypto.randomUUID(),
       time: Date.now(),
       names: files.map((f) => f.name),
       extracted: structuredClone(documents.map((f) => f.hits)),
@@ -90,8 +91,14 @@ async function storePair(files) {
     message(dbMessage);
   }
 }
-async function saveReview() {
-  await Promise.resolve();
+// Only the latest outstanding save may announce success. A fast reload
+// before IndexedDB commits can otherwise silently drop the last keystroke.
+const pendingSaves = new Map();
+function warnPendingSave(event) {
+  event.preventDefault();
+  event.returnValue = true;
+}
+async function saveReview(positionOnly = false) {
   const entry = entries.find((e) => e.id === activeId);
   if (!entry) {
     message(dbMessage);
@@ -100,27 +107,39 @@ async function saveReview() {
   entry.parsed = parsed;
   entry.notes = sessionNotes;
   entry.current = current;
+  const writeId = crypto.randomUUID();
+  pendingSaves.set(entry, writeId);
+  addEventListener('beforeunload', warnPendingSave);
+  const latest = () => pendingSaves.get(entry) === writeId && entry.id === activeId;
   try {
-    // A tab left open before a restore must not write an obsolete timeline.
+    // A timeline can stay unchanged through many autosaves. Check the last
+    // committed write inside the same read/write transaction, even for old
+    // projects whose initial writeId is undefined.
     let stale = false;
     await transaction(['reviews'], 'readwrite', (s) => {
       const store = s('reviews'),
         request = store.get(entry.id);
       request.onsuccess = () => {
-        if (!request.result || request.result.timeline?.at(-1)?.id !== entry.timeline?.at(-1)?.id) {
+        if (!request.result || request.result.writeId !== entry.writeId) {
           stale = true;
           return;
         }
-        store.put(entry, entry.id);
+        // Navigation must never write the tab's cached notes or revision history.
+        const next = positionOnly ? { ...request.result, current: entry.current } : { ...entry, writeId };
+        store.put(next, entry.id);
       };
     });
     if (stale) {
-      message('其他窗口已更新项目版本。请刷新后继续。');
+      if (latest()) message('其他窗口已更新项目，本页未保存。请先复制草稿，刷新后继续。');
       return;
     }
-    if (entry.id === activeId) message('已保存到本机 · 刷新可继续复核');
+    if (!positionOnly) entry.writeId = writeId;
+    if (latest()) message('已保存到本机 · 刷新可继续复核');
   } catch {
-    message(dbMessage);
+    if (latest()) message(dbMessage);
+  } finally {
+    if (pendingSaves.get(entry) === writeId) pendingSaves.delete(entry);
+    if (!pendingSaves.size) removeEventListener('beforeunload', warnPendingSave);
   }
 }
 function activatePair(entry, fresh) {

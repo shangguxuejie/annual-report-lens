@@ -46,11 +46,13 @@ async function commitVersion(entry, update) {
       const saved = req.result;
       if (
         !saved ||
+        saved.writeId !== entry.writeId ||
         !['parsed', 'notes', 'checkpoints', 'receipts', 'timeline'].every((k) => sameData(saved[k], entry[k]))
       ) {
         stale = true;
         return;
       }
+      update.writeId = crypto.randomUUID();
       records.put(update, entry.id);
     };
   });
@@ -241,9 +243,13 @@ function resolvePlan(plan, label, at) {
     });
   }
   const next = revisedMetric(mine, s, override, why || '项目合并');
-  // A combined set of values may never have been reviewed as a whole.
+  // Approval belongs to a specific set of values, not just the metric name.
   const matches = (m) => sameData(m.s, s) && (m.override || '') === override;
-  if (note.done && !matches(mine) && !matches(incoming)) {
+  const approvedBy = [localNote, remoteNote].find(
+    (n, i) => n.done && matches(i ? incoming : mine),
+  );
+  const resetApproval = note.done && !approvedBy;
+  if (resetApproval) {
     note.done = false;
     changes.push({ side: '两侧', label: '组合后的复核状态', before: '已复核', after: '待复核' });
   }
@@ -270,8 +276,10 @@ function resolvePlan(plan, label, at) {
     },
   ];
   for (const field of ['text', 'done']) {
-    const source =
-      note[field] === localNote[field] ? localNote : note[field] === remoteNote[field] ? remoteNote : null;
+    if (field === 'done' && resetApproval) continue;
+    const source = field === 'done' && note.done
+      ? approvedBy
+      : [localNote, remoteNote].find((n) => note[field] === n[field]);
     if (source?.edits?.[field]) (note.edits ??= {})[field] = source.edits[field];
   }
   return { metric: next, note };
@@ -339,7 +347,7 @@ async function showMergePreview(packet) {
       conflicts +
       ' 处冲突。' +
       (task.common ? '按共同导出版本预选单方修改，可逐项调整。' : '无共同版本，需逐项确认差异。') +
-      '如果组合出新的数据版本，将标为待复核。';
+      '仅当所选数据和范围判断已由一方复核，才可保留已复核状态。';
     $('mergeBar').hidden = false;
     refreshDecisionCount();
   } catch (err) {

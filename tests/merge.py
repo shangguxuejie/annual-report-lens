@@ -1,4 +1,4 @@
-"""Run after tests/scans.py. Simulate three offline reviewers with separate storage."""
+"""Run after tests/projects.py (provides scanproject.zip). Simulate three offline reviewers with separate storage."""
 from pathlib import Path
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright

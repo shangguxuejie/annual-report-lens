@@ -48,11 +48,10 @@ function rowsOf(items) {
   });
 }
 function unitOf(t) {
-  const zh = t
-    .replace(/人民币(?=\s*(?:[万亿千]?元))/g, '')
-    .match(/(?:单位|币种)[：:；; ]*(?:人民币)?\s*(百万美元|百万欧元|亿元|万元|千元|元|美元|欧元)/);
-  if (zh) return zh[1];
-  if (/人民币[万千亿]?元/.test(t)) return t.match(/人民币([万千亿]?元)/)[1];
+  const zh = t.match(
+    /(?:单位[：:；;\s]*(?:人民币)?|人民币|币种[：:；;\s]*)\s*((?:十亿|百万|千万|[万亿千])?\s*(?:美元|欧元|元))/,
+  );
+  if (zh) return zh[1].replace(/\s/g, '');
   const currency = /EUR|€|euros?/i.test(t)
     ? '欧元'
     : /USD|US\$|US dollars/i.test(t)
@@ -73,10 +72,18 @@ function unitOf(t) {
           : '') + currency
   );
 }
+function calendarDate(y, m, d) {
+  const date = [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-');
+  const day = new Date(date);
+  return Number.isFinite(+day) && day.toISOString().startsWith(date + 'T') ? date : null;
+}
 function dateOf(t) {
   const dates = [];
   const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
-  const add = (y, m, d) => dates.push([y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-'));
+  const add = (y, m, d) => {
+    const date = calendarDate(y, m, d);
+    if (date) dates.push(date);
+  };
   for (const m of t.matchAll(/(20\d\d)[年.\/-]\s*(\d{1,2})[月.\/-]\s*(\d{1,2})/g)) add(m[1], m[2], m[3]);
   for (const m of t.matchAll(
     /(?:(\d{1,2})\s+)?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(?:(\d{1,2}),?\s+)?(20\d\d)/gi,
@@ -86,10 +93,35 @@ function dateOf(t) {
 }
 function numeric(c) {
   const v = c.t
-    .replace(/[,，* €$£]/g, '')
+    .replace(/[*\s€$£]/g, '')
+    .replace(/，/g, ',')
     .replace(/[−–]/g, '-')
     .replace(/^\((.*)\)$/, '-$1');
-  return /^-?\d+(?:\.\d+)?$/.test(v) ? Number(v) : null;
+  // Validate grouping before removing separators. Keep the existing 1,234
+  // convention for reports with no other indication of a decimal comma.
+  let normalized;
+  if (/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(v))
+    normalized = v.replaceAll(',', '');
+  else if (/^-?(?:\d+|\d{1,3}(?:\.\d{3})+),\d+$/.test(v) || /^-?\d{1,3}(?:\.\d{3}){2,}$/.test(v))
+    normalized = v.replaceAll('.', '').replace(',', '.');
+  const value = Number(normalized);
+  return Number.isFinite(value) ? value : null;
+}
+function inlineValue(label, match, above) {
+  const cell = (t) => ({ ...label, t });
+  if (!match[3]) return cell(match[2]);
+  // PDF.js can combine an entire row into one item. The positions of the
+  // numbers are lost, but their order within the row is still known.
+  for (const head of above) {
+    const columns = head.flatMap((c) => c.t.match(/20\d\d|本期|上期|期末|期初/g) || []);
+    if (columns.length < 2) continue;
+    if (columns.length !== 2) break;
+    const rank = (v) => (/本期|期末/.test(v) ? 3000 : Number(v) || 0);
+    const [left, right] = columns.map(rank);
+    if (left === right) break;
+    return cell(left > right ? match[2] : match[3]);
+  }
+  return { ...cell(match[2]), uncertainYear: true };
 }
 function findValue(row, j, above, total) {
   const nums = [];
@@ -135,7 +167,7 @@ function scanPage(items, page, hits) {
     for (let j = 0; j < row.length; j++) {
       let label = row[j],
         name = label.t.replace(/^[一二三四五六七八九十]+、/, '').replace(/[：:]$/, '');
-      const inline = name.match(/^(.+?)\s+([-\d,().]+)(?:\s+[-\d,().]+)?$/);
+      const inline = name.match(/^(.+?)\s+([−–\-\d,，.()]+)(?:\s+([−–\-\d,，.()]+))?$/);
       let idx = metrics.findIndex(([, re]) => re.test(inline?.[1] || name));
       const context = /^Support staff$/i.test(name)
         ? above
@@ -163,7 +195,7 @@ function scanPage(items, page, hits) {
         value = next.filter((c) => c.x > label.x && numeric(c) !== null)[0];
         quote = 'FTE · ' + context.match(/excluding.{0,70}partners(?:\/contractors)?/i)[0];
         score = 95;
-      } else value = inline ? { ...label, t: inline[2] } : findValue(row, j, above, idx === 6);
+      } else value = inline ? inlineValue(label, inline, above) : findValue(row, j, above, idx === 6);
       if (!value || numeric(value) === null) continue;
       let scope = consolidated
         ? '合并报表'
@@ -185,6 +217,13 @@ function scanPage(items, page, hits) {
         if (/service fees/i.test(text)) scope += '，营业费用列有服务费';
       }
       if (idx === 0) scope += '，' + (/rendering of services/i.test(name) ? '提供服务收入' : name);
+      if (/^[−–(\-]?\d{1,3}[.,，]\d{3}\)?$/.test(value.t)) {
+        scope += '，原文数字 ' + value.t + '，请核对千位符和小数点';
+      }
+      if (value.uncertainYear) {
+        scope += '，年份不明，暂列首值，请核对原文两列';
+        score -= 10;
+      }
       if (hits[idx]?.score >= score) continue;
       if (idx === 6 && /excluding.{0,80}partners/i.test(text) && !staff) scope += '，排除合伙人';
       if (idx === 6 && /including.{0,50}partners/i.test(text)) scope += '，含权益合伙人';
@@ -194,7 +233,7 @@ function scanPage(items, page, hits) {
         quote,
         page,
         value: numeric(value),
-        date: idx === 6 ? unknown : date,
+        date: idx === 6 || value.uncertainYear ? unknown : date,
         unit: idx === 6 ? 'FTE' : idx === 12 ? '人' : unit,
         box: [
           label.x,
