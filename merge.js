@@ -46,7 +46,7 @@ async function commitVersion(entry, update) {
       const saved = req.result;
       if (
         !saved ||
-        !['parsed', 'notes', 'checkpoints', 'receipts'].every((k) => sameData(saved[k], entry[k]))
+        !['parsed', 'notes', 'checkpoints', 'receipts', 'timeline'].every((k) => sameData(saved[k], entry[k]))
       ) {
         stale = true;
         return;
@@ -371,6 +371,7 @@ $('mergeApply').onclick = async () => {
       update.parsed[i] = metric;
       update.notes[i] = note;
     }
+    recordTransition(entry, update, '合并', label);
     validateProject(
       update,
       documents.map((f) => f.doc.numPages),
@@ -384,7 +385,7 @@ $('mergeApply').onclick = async () => {
     render();
     $('progress').textContent =
       '已合并 ' + task.plans.length + ' 项指标，可展开合并前版本查看双方笔记与原文。';
-    message('合并已保存到本机');
+    message('合并已保存到本机，可在版本历史中恢复合并前状态。');
   } catch (err) {
     $('mergeMessage').textContent = '未合并。' + err.message;
   } finally {

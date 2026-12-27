@@ -335,25 +335,8 @@ $('applyImport').onclick = async () => {
     }
     const entry = entries.find((x) => x.id === activeId);
     const update = { ...entry, parsed: next, notes, current: batch.edits[0].index };
-    // Compare and commit inside a single IndexedDB transaction. Update the UI only on success.
-    let conflict = false;
-    await transaction(['reviews'], 'readwrite', (store) => {
-      const records = store('reviews'),
-        req = records.get(batch.id);
-      req.onsuccess = () => {
-        const saved = req.result;
-        if (
-          !saved ||
-          JSON.stringify([saved.parsed, saved.notes]) !== JSON.stringify([parsed, sessionNotes])
-        ) {
-          conflict = true;
-          return;
-        }
-        records.put(update, batch.id);
-      };
-    });
-    if (conflict) throw Error('本机记录已变化，请刷新后再导入。');
-    Object.assign(entry, update);
+    recordTransition(entry, update, 'Excel 导入', batch.file);
+    await commitVersion(entry, update);
     parsed = next;
     sessionNotes = notes;
     current = update.current;

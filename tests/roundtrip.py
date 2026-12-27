@@ -91,6 +91,7 @@ with sync_playwright() as pw:
     confirm()
     p.reload()
     p.wait_for_function('!busy&&automatic')
+    assert p.evaluate("historyEntry().timeline.at(-2).title.includes('Excel 导入前') && historyEntry().timeline.at(-2).state.parsed[0].s[0].value===501")
     data=p.evaluate('parsed')
     assert data[0]['s'][0]['value']==502 and data[0]['s'][0]['date']=='2025-09-29'
     assert data[0]['original']['s'][0]['value']==809944 and data[0]['history'][0]['changes'][0]['before']==809944

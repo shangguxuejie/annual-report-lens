@@ -625,6 +625,102 @@
         gap: 4px;
       }
     }
+
+    #timelineDialog {
+      width: min(1120px, 96vw);
+      max-height: 92vh;
+    }
+    #timelineDialog,
+    #confirmRollback {
+      overflow-wrap: anywhere;
+    }
+    #snapshotForm {
+      margin: 14px 0;
+      justify-content: flex-start;
+    }
+    #snapshotName {
+      width: 330px;
+      flex: 1;
+    }
+    .historyLayout {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 18px;
+      margin-top: 12px;
+    }
+    #timeList,
+    #timeContent {
+      overflow: auto;
+      max-height: 54vh;
+    }
+    #timeList {
+      max-height: 66vh;
+    }
+    #timeList button {
+      width: 100%;
+      text-align: left;
+      margin-bottom: 6px;
+      overflow-wrap: anywhere;
+    }
+    #timeList small {
+      display: block;
+      font-weight: 400;
+    }
+    #timeList [aria-current='true'] {
+      background: #e2f5ef;
+      border-color: #087868;
+      color: #006953;
+    }
+    #timePanel,
+    #timePanel label {
+      min-width: 0;
+      margin: 0;
+    }
+    #timeContent details {
+      margin-bottom: 10px;
+      border: 1px solid #dfe5ea;
+      padding: 12px;
+      border-radius: 8px;
+    }
+    #timeContent summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #087868;
+    }
+    #timeContent button {
+      font-size: 12px;
+      padding: 4px 8px;
+      margin: 6px 5px 6px 0;
+    }
+    #timeContent .grid > div {
+      min-width: 0;
+      white-space: pre-wrap;
+    }
+    #timeContent .delta {
+      white-space: pre-wrap;
+    }
+    #timeStatus {
+      color: #087868;
+    }
+    #timeContent .muted {
+      margin: 8px 0;
+    }
+    @media (max-width: 780px) {
+      .historyLayout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #timeList {
+        display: flex;
+        gap: 6px;
+        max-height: 18vh;
+      }
+      #timeList button {
+        min-width: 180px;
+      }
+      #timeContent {
+        max-height: 42vh;
+      }
+    }
   </style>
   <header>
     <div>
@@ -640,8 +736,8 @@
       <div class="row">
         <h2>上传年报 · 自动对读</h2>
         <div class="row">
-          <button id="mergeProject" hidden>合并复核</button><button id="openProject">导入项目</button
-          ><button id="packProject" hidden>打包导出项目</button>
+          <button id="historyBtn" hidden>版本历史</button><button id="mergeProject" hidden>合并复核</button
+          ><button id="openProject">导入项目</button><button id="packProject" hidden>打包导出项目</button>
         </div>
       </div>
       <div class="row" style="margin-top: 8px">
@@ -671,6 +767,46 @@
         <small id="storageStatus" role="status"></small>
       </div>
     </section>
+    <dialog id="timelineDialog">
+      <div class="row">
+        <h2>项目版本历史</h2>
+        <button id="historyClose">关闭</button>
+      </div>
+      <p class="muted" id="historyPair"></p>
+      <form id="snapshotForm" class="row">
+        <input
+          id="snapshotName"
+          aria-label="版本名称"
+          placeholder="输入版本名称，例如 初审完成"
+          maxlength="100"
+          required
+        /><button class="primary">保存当前版本</button>
+      </form>
+      <p id="timeStatus" role="status"></p>
+      <div class="historyLayout">
+        <nav id="timeList" aria-label="历史版本"></nav>
+        <section id="timePanel">
+          <div class="grid">
+            <label>查看版本<select id="fromVersion"></select></label
+            ><label>对比目标<select id="toVersion"></select></label>
+          </div>
+          <div class="row" style="margin: 12px 0">
+            <b id="timeSummary"></b><button id="restoreVersion">恢复此版本</button>
+          </div>
+          <div id="timeContent"></div>
+        </section>
+      </div>
+    </dialog>
+    <dialog id="confirmRollback" style="max-width: 480px">
+      <h2>确认恢复项目版本</h2>
+      <p id="rollbackTarget"></p>
+      <p>
+        将恢复当时的指标、原文定位、笔记、复核状态、修改记录和合并进度。当前状态会先保存为新版本，已有历史全部保留。
+      </p>
+      <div class="row" style="margin-top: 16px">
+        <button id="rollbackCancel">取消</button><button class="primary" id="rollbackGo">确认恢复</button>
+      </div>
+    </dialog>
     <dialog id="mergeDialog">
       <div class="row">
         <h2>合并多人复核</h2>
@@ -1228,6 +1364,7 @@
   <script src="vendor/jszip.min.js"></script>
   <script src="project.js"></script>
   <script src="merge.js"></script>
+  <script src="versions.js"></script>
   <script>
     render();
     restoreLibrary();

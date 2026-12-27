@@ -106,6 +106,28 @@ function validateProject(entry, counts) {
       }
     }
   }
+  if (entry.timeline !== undefined) {
+    ensureProject(Array.isArray(entry.timeline), '版本历史格式有误。');
+    const ids = new Set();
+    for (const v of entry.timeline) {
+      ensureProject(
+        plain(v) &&
+          textValue(v.id) &&
+          v.id &&
+          !ids.has(v.id) &&
+          textValue(v.title) &&
+          Number.isFinite(v.at) &&
+          plain(v.state),
+        '历史版本信息不完整。',
+      );
+      ids.add(v.id);
+      const { parsed, notes, current, checkpoints, receipts } = v.state;
+      validateProject(
+        { id: entry.id, time: entry.time, names: entry.names, parsed, notes, current, checkpoints, receipts },
+        counts,
+      );
+    }
+  }
   if (entry.checkpoints !== undefined) {
     ensureProject(Array.isArray(entry.checkpoints));
     for (const c of entry.checkpoints)
@@ -230,6 +252,7 @@ async function installProject({ entry, buffers, counts, duplicate }) {
       ensureProject(fresh[i].doc.numPages === counts[i], '原始 PDF 页数与项目不符。');
     }
     const copy = { ...entry, id: duplicate ? crypto.randomUUID() : entry.id, importedAt: Date.now() };
+    if (!copy.timeline?.length) copy.timeline = [snapshot(copy, '导入时的项目状态')];
     // add() rejects an ID collision, including another tab importing during preview.
     await transaction(['reviews', 'reports', 'settings'], 'readwrite', (store) => {
       store('reviews').add(copy, copy.id);
@@ -277,7 +300,7 @@ function projectDialog(exporting) {
   transfer = entry ? { exporting: true, entry } : null;
   $('projectTitle').textContent = exporting ? '打包导出当前项目' : '导入研究项目';
   $('projectHelp').textContent = exporting
-    ? '未加密的 ZIP 包含两份完整 PDF、解析和 OCR 结果、原文坐标、历次共享版本、双方笔记和修订历史。分享前请确认可以提供这些内容。'
+    ? '未加密的 ZIP 包含两份完整 PDF、解析和 OCR 结果、原文坐标、全部历史版本（含已回滚内容）、双方笔记和修订历史。分享前请确认可以提供这些内容。'
     : '选择研究者分享的项目 ZIP，无需解压。仅导入可信来源的项目，现有记录会保留。';
   $('projectPicker').hidden = exporting;
   $('projectPicker').style.display = exporting ? 'none' : 'block';

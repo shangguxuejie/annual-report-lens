@@ -6,7 +6,11 @@ const dbMessage = '本机存储不可用或空间不足，请导出 CSV。';
 function setBusy(on) {
   busy = on;
   $('importXlsx').disabled = on;
-  $('mergeProject').disabled = $('openProject').disabled = $('packProject').disabled = on;
+  $('historyBtn').disabled =
+    $('mergeProject').disabled =
+    $('openProject').disabled =
+    $('packProject').disabled =
+      on;
   if ($('correct')) $('correct').disabled = on;
   for (const key of ['parse', 'archive', 'removePair', 'fileA', 'fileB', 'ocrMode']) $(key).disabled = on;
 }
@@ -48,7 +52,11 @@ function showEntries() {
   }
   archive.hidden = !entries.length;
   archive.value = activeId || '';
-  $('mergeProject').hidden = $('packProject').hidden = $('removePair').hidden = !activeId || !automatic;
+  $('historyBtn').hidden =
+    $('mergeProject').hidden =
+    $('packProject').hidden =
+    $('removePair').hidden =
+      !activeId || !automatic;
 }
 function message(text) {
   $('storageStatus').textContent = text;
@@ -67,6 +75,7 @@ async function storePair(files) {
       notes: sessionNotes,
       current,
     };
+    entry.timeline = [snapshot(entry, '初始解析')];
     await transaction(['reports', 'reviews', 'settings'], 'readwrite', (s) => {
       s('reports').put(buffers, id);
       s('reviews').put(entry, id);
@@ -92,7 +101,23 @@ async function saveReview() {
   entry.notes = sessionNotes;
   entry.current = current;
   try {
-    await transaction(['reviews'], 'readwrite', (s) => s('reviews').put(entry, entry.id));
+    // A tab left open before a restore must not write an obsolete timeline.
+    let stale = false;
+    await transaction(['reviews'], 'readwrite', (s) => {
+      const store = s('reviews'),
+        request = store.get(entry.id);
+      request.onsuccess = () => {
+        if (!request.result || request.result.timeline?.at(-1)?.id !== entry.timeline?.at(-1)?.id) {
+          stale = true;
+          return;
+        }
+        store.put(entry, entry.id);
+      };
+    });
+    if (stale) {
+      message('其他窗口已更新项目版本。请刷新后继续。');
+      return;
+    }
     if (entry.id === activeId) message('已保存到本机 · 刷新可继续复核');
   } catch {
     message(dbMessage);
@@ -139,7 +164,10 @@ $('archive').onchange = () => {
   else showEntries();
 };
 $('removePair').onclick = async () => {
-  if (!activeId || !confirm('删除当前记录的两份本机 PDF 副本、解析结果和全部笔记？原始文件不受影响。'))
+  if (
+    !activeId ||
+    !confirm('删除当前记录的两份本机 PDF 副本、解析结果、全部笔记和版本历史？原始文件不受影响。')
+  )
     return;
   setBusy(true);
   try {
