@@ -1,0 +1,167 @@
+let db,
+  activeId = null,
+  entries = [],
+  busy = false;
+const dbMessage = '本机存储不可用或空间不足，请导出 CSV。';
+function setBusy(on) {
+  busy = on;
+  for (const key of ['parse', 'archive', 'removePair', 'fileA', 'fileB', 'ocrMode']) $(key).disabled = on;
+}
+function database() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('report-lens-local-v1', 1);
+    req.onupgradeneeded = () => {
+      for (const name of ['reports', 'reviews', 'settings']) req.result.createObjectStore(name);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+// Keep reviews separate so typing never serializes or rewrites the PDF bytes.
+function transaction(stores, mode, run) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(stores, mode);
+    tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error);
+    const request = run((name) => tx.objectStore(name));
+    tx.oncomplete = () => resolve(request?.result);
+  });
+}
+function read(store, key) {
+  return transaction([store], 'readonly', (s) => (key === undefined ? s(store).getAll() : s(store).get(key)));
+}
+function showEntries() {
+  const archive = $('archive');
+  archive.replaceChildren(new Option('打开本机对读记录…', ''));
+  for (const entry of entries) {
+    const opt = new Option(new Date(entry.time).toLocaleString() + ' · ' + entry.names.join(' / '), entry.id);
+    archive.add(opt);
+  }
+  archive.hidden = !entries.length;
+  archive.value = activeId || '';
+  $('removePair').hidden = !activeId || !automatic;
+}
+function message(text) {
+  $('storageStatus').textContent = text;
+  if (automatic) $('saved').textContent = text;
+}
+async function storePair(files) {
+  try {
+    const id = crypto.randomUUID();
+    const buffers = await Promise.all(files.map((f) => f.arrayBuffer()));
+    const entry = {
+      id,
+      time: Date.now(),
+      names: files.map((f) => f.name),
+      parsed,
+      notes: sessionNotes,
+      current,
+    };
+    await transaction(['reports', 'reviews', 'settings'], 'readwrite', (s) => {
+      s('reports').put(buffers, id);
+      s('reviews').put(entry, id);
+      s('settings').put(id, 'last');
+    });
+    entries.unshift(entry);
+    activeId = id;
+    showEntries();
+    saveReview();
+  } catch {
+    showEntries();
+    message(dbMessage);
+  }
+}
+async function saveReview() {
+  await Promise.resolve();
+  const entry = entries.find((e) => e.id === activeId);
+  if (!entry) {
+    message(dbMessage);
+    return;
+  }
+  entry.notes = sessionNotes;
+  entry.current = current;
+  try {
+    await transaction(['reviews'], 'readwrite', (s) => s('reviews').put(entry, entry.id));
+    if (entry.id === activeId) message('已保存到本机 · 刷新可继续复核');
+  } catch {
+    message(dbMessage);
+  }
+}
+async function loadPair(id) {
+  const entry = entries.find((e) => e.id === id);
+  if (!entry) return;
+  setBusy(true);
+  $('progress').textContent = '正在恢复本机记录…';
+  const fresh = [];
+  try {
+    const buffers = await read('reports', id);
+    for (let i = 0; i < 2; i++) {
+      const file = new File([buffers[i]], entry.names[i], { type: 'application/pdf' });
+      fresh.push(await extract(file, i, true));
+    }
+    await transaction(['settings'], 'readwrite', (s) => s('settings').put(id, 'last'));
+    documents.forEach((f) => f.doc.destroy());
+    documents = fresh;
+    activeId = id;
+    parsed = entry.parsed;
+    sessionNotes = entry.notes;
+    switchMode(true);
+    current = entry.current;
+    render();
+    $('progress').textContent = '已恢复 ' + parsed.length + ' 项指标及复核笔记。';
+    message('已保存到本机 · 刷新可继续复核');
+  } catch {
+    fresh.forEach((f) => f.doc.destroy());
+    $('progress').textContent = '无法恢复此记录，请重新选择原始 PDF。';
+  } finally {
+    setBusy(false);
+    showEntries();
+  }
+}
+$('archive').onchange = () => {
+  if ($('archive').value) loadPair($('archive').value);
+  else showEntries();
+};
+$('removePair').onclick = async () => {
+  if (!activeId || !confirm('删除当前记录的两份本机 PDF 副本、解析结果和全部笔记？原始文件不受影响。'))
+    return;
+  setBusy(true);
+  try {
+    await transaction(['reports', 'reviews', 'settings'], 'readwrite', (s) => {
+      s('reports').delete(activeId);
+      s('reviews').delete(activeId);
+      s('settings').delete('last');
+    });
+    entries = entries.filter((e) => e.id !== activeId);
+    documents.forEach((f) => f.doc.destroy());
+    documents = [];
+    parsed = [];
+    sessionNotes = {};
+    activeId = null;
+    source = null;
+    $('paper').replaceChildren();
+    $('fileA').value = $('fileB').value = '';
+    switchMode(false);
+    showEntries();
+    $('progress').textContent = '已删除此记录。';
+    message('');
+  } catch {
+    message('删除失败，请重试。');
+  } finally {
+    setBusy(false);
+  }
+};
+async function restoreLibrary() {
+  setBusy(true);
+  try {
+    db = await database();
+    entries = (await read('reviews')).sort((a, b) => b.time - a.time);
+    showEntries();
+    const id = await read('settings', 'last');
+    if (id) await loadPair(id);
+  } catch {
+    message(dbMessage);
+  } finally {
+    setBusy(false);
+  }
+}

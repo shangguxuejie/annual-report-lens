@@ -32,3 +32,20 @@ for (const file of fs.readdirSync(base + 'cmaps'))
 fs.writeFileSync('vendor/cmaps.js', 'const cmaps=' + JSON.stringify(cmaps));
 fs.copyFileSync(base + 'cmaps/LICENSE', 'vendor/CMAPS-LICENSE');
 fs.copyFileSync(base + 'LICENSE', 'vendor/LICENSE');
+// Bundle the worker, WASM and compressed models for offline file:// use.
+const modules = '.work/node_modules/';
+const tess = modules + 'tesseract.js/dist/';
+const assets = {
+  worker:
+    fs.readFileSync(modules + 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'utf8') +
+    '\n;\n' +
+    fs.readFileSync(tess + 'worker.min.js', 'utf8'),
+};
+for (const code of ['eng', 'chi_sim'])
+  assets[code] = fs
+    .readFileSync(modules + '@tesseract.js-data/' + code + '/4.0.0_best_int/' + code + '.traineddata.gz')
+    .toString('base64');
+fs.writeFileSync('vendor/ocr-data.js', 'const ocrAssets=' + JSON.stringify(assets));
+for (const file of ['tesseract.min.js', 'tesseract.min.js.LICENSE.txt', 'worker.min.js.LICENSE.txt'])
+  fs.copyFileSync(tess + file, 'vendor/' + file);
+fs.copyFileSync(modules + 'tesseract.js-core/LICENSE', 'vendor/TESSERACT-LICENSE');

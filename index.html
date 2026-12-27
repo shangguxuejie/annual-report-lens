@@ -465,7 +465,7 @@
     <section class="box" id="upload">
       <div class="row">
         <h2>上传年报 · 自动对读</h2>
-        <small>PDF 仅在本机解析，支持可选文字的中英文表格，暂不支持扫描件。</small>
+        <small>中英文 OCR 在本机运行。两份原文、结果和复核笔记自动保存在当前浏览器。</small>
       </div>
       <div class="grid">
         <label>报告 A<input type="file" id="fileA" accept=".pdf,application/pdf" /></label
@@ -473,9 +473,22 @@
       </div>
       <div class="row" style="margin-top: 14px">
         <div class="row">
-          <button id="parse" class="primary">开始解析</button><button id="switch" hidden></button>
+          <select aria-label="识别方式" id="ocrMode">
+            <option value="auto">自动识别扫描页</option>
+            <option value="always">全部页面 OCR</option>
+            <option value="never">仅提取文字层</option>
+          </select>
+          <button id="stop" hidden>停止解析</button><button id="parse" class="primary">开始解析</button
+          ><button id="switch" hidden></button>
         </div>
         <small role="status" id="progress">选择两份 PDF 后，自动匹配同一指标。</small>
+      </div>
+      <div class="row" style="margin-top: 12px">
+        <div class="row">
+          <select aria-label="本机对读记录" id="archive" style="max-width: min(55vw, 480px)" hidden></select
+          ><button id="removePair" hidden>删除记录</button>
+        </div>
+        <small id="storageStatus" role="status"></small>
       </div>
     </section>
     <dialog id="viewer">
@@ -693,6 +706,7 @@
       let b = e.target.closest('button');
       if (b) {
         current = +b.dataset.i;
+        if (automatic) saveReview();
         render();
       }
     };
@@ -734,7 +748,7 @@
      (
        s,
        i,
-     ) => `<article class="box card"><div class="row"><h3>${esc(s.org)}</h3><small>${i ? 'B' : 'A'}</small></div>
+     ) => `<article class="box card"><div class="row"><h3>${esc(s.org)}</h3><small>${s.frame ? 'OCR · 请核对数字　' : ''}${i ? 'B' : 'A'}</small></div>
  <div class="number">${Number(s.value).toLocaleString('en-US', { maximumFractionDigits: 10 })} <small>${esc(s.unit)}</small></div>
  <div class="muted">${date}　${esc(s.date)}</div><div class="excerpt">${esc(s.quote)}</div>
  <div class="row">${m.auto ? '<button data-source="' + i + '">定位原文 · PDF 第 ' + s.page + ' 页 ↗</button>' : `<a href="${link(s, s.page)}" target="_blank" rel="noopener noreferrer">查看原文 · PDF 第 ${s.page} 页 ↗</a>${m.en ? '<small>印刷页 ' + (s.page - (i ? 0 : 1)) + '</small>' : ''}`}</div>
@@ -745,18 +759,15 @@
  <div class="line head"><span>核对维度</span><span>A　${esc(a.org)}</span><span>B　${esc(b.org)}</span><span>判断</span></div>
  ${rows.map(([k, x, y, z]) => `<div class="line"><b>${k}</b><span data-side="A">${esc(x)}</span><span data-side="B">${esc(y)}</span><b class="${['同类', '一致'].includes(z) ? 'ok' : ''}">${z}</b></div>`).join('')}</section>
  <div class="box"><div class="row"><h2>复核笔记</h2><label style="margin:0"><input style="display:inline;width:auto" id="done" type="checkbox" ${note.done ? 'checked' : ''}> 已复核</label></div>
- <textarea id="memo" rows="2" placeholder="记录调整方法、疑问或补充证据…">${esc(note.text)}</textarea><small id="saved">${automatic ? '本次解析记录仅在当前页面有效，刷新或重新解析前请导出。' : stored ? '仅保存在当前浏览器，可导出全部指标与笔记。' : '浏览器存储不可用，请及时导出。'}</small></div>
+ <textarea id="memo" rows="2" placeholder="记录调整方法、疑问或补充证据…">${esc(note.text)}</textarea><small id="saved">${automatic ? '原始 PDF 和复核笔记保存在本机，保存状态见页首。' : stored ? '仅保存在当前浏览器，可导出全部指标与笔记。' : '浏览器存储不可用，请及时导出。'}</small></div>
  <footer class="muted">${m.auto ? '自动结果来自表格坐标与关键词，未核实的范围需人工确认。' : '范围判断来自人工核读。'}工具按所填日期、单位和范围标签提示差异，不验证会计政策或期间长度。若 PDF 未自动跳页，请按 PDF 页码定位。</footer>`;
       if ($('edit')) $('edit').onclick = () => openForm(true);
       $('memo').oninput = $('done').onchange = () => {
         records()[current] = { text: $('memo').value, done: $('done').checked };
         if (!automatic) save();
+        else saveReview();
         menu();
-        $('saved').textContent = automatic
-          ? '已暂存，刷新前请导出'
-          : stored
-            ? '已保存到当前浏览器'
-            : '保存失败，请导出';
+        $('saved').textContent = automatic ? '正在保存…' : stored ? '已保存到当前浏览器' : '保存失败，请导出';
       };
     }
     function openForm(update) {
@@ -867,6 +878,7 @@
           '数值',
           '单位',
           '统计范围',
+          '提取方式',
           '原文短摘',
           'PDF页',
           '原文',
@@ -889,6 +901,7 @@
             s.value,
             s.unit,
             s.scope,
+            m.auto ? (s.frame ? 'OCR' : '文字层') : '人工',
             s.quote,
             s.page,
             (m.auto ? s.url : s.url.split('#')[0]) + '#page=' + s.page,
@@ -918,8 +931,12 @@
   <script src="vendor/pdf.worker.js"></script>
   <script src="vendor/cmaps.js"></script>
   <script src="parser.js"></script>
+  <script src="vendor/tesseract.min.js"></script>
+  <script src="ocr.js"></script>
+  <script src="library.js"></script>
   <script src="viewer.js"></script>
   <script>
     render();
+    restoreLibrary();
   </script>
 </html>

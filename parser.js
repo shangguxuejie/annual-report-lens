@@ -50,7 +50,7 @@ function rowsOf(items) {
 function unitOf(t) {
   const zh = t
     .replace(/人民币(?=\s*(?:[万亿千]?元))/g, '')
-    .match(/(?:单位|币种)[：: ]*(?:人民币)?\s*(百万美元|百万欧元|亿元|万元|千元|元|美元|欧元)/);
+    .match(/(?:单位|币种)[：:；; ]*(?:人民币)?\s*(百万美元|百万欧元|亿元|万元|千元|元|美元|欧元)/);
   if (zh) return zh[1];
   if (/人民币[万千亿]?元/.test(t)) return t.match(/人民币([万千亿]?元)/)[1];
   const currency = /EUR|€|euros?/i.test(t)
@@ -212,7 +212,7 @@ class LocalCMaps {
     return { cMapData: Uint8Array.from(atob(cmaps[name]), (ch) => ch.charCodeAt(0)), isCompressed: true };
   }
 }
-async function extract(file, i) {
+async function extract(file, i, restore = false) {
   const doc = await pdfjsLib.getDocument({
     data: await file.arrayBuffer(),
     CMapReaderFactory: LocalCMaps,
@@ -226,7 +226,16 @@ async function extract(file, i) {
     for (let n = 1; n <= doc.numPages; n++) {
       $('progress').textContent = '正在读取报告 ' + (i ? 'B' : 'A') + '　' + n + ' / ' + doc.numPages + ' 页';
       const page = await doc.getPage(n);
-      scanPage((await page.getTextContent()).items, n, hits);
+      if (!restore) {
+        if (stopped) throw Error('解析已停止。');
+        const items = (await page.getTextContent()).items;
+        if (await needsOCR(page, items, $('ocrMode').value)) {
+          $('progress').textContent += ' · OCR 识别中';
+          const scan = await recognizePage(page);
+          scanPage(scan.items, n, hits);
+          for (const hit of Object.values(hits)) if (hit.page === n) hit.frame = scan.frame;
+        } else scanPage(items, n, hits);
+      }
       pages[n] = page;
       page.cleanup();
     }

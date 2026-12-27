@@ -4,12 +4,13 @@ let documents = [],
   sessionNotes = {};
 function switchMode(on) {
   automatic = on;
+  showEntries();
   current = 0;
   $('search').value = '';
   $('switch').hidden = !parsed.length;
   $('switch').textContent = on ? '返回示例与手动记录' : '返回解析结果';
   $('hint').textContent = on
-    ? '自动提取候选值，文件和笔记仅在本次页面有效。换文件或刷新前请导出。'
+    ? '自动提取候选值。标有 OCR 的数据请重点核对小数点、负号和年份。'
     : '示例来自荷兰两家机构的合并年报，数据不代表全球网络。';
   render();
 }
@@ -21,30 +22,53 @@ $('parse').onclick = async () => {
     return;
   }
   const fresh = [];
-  $('parse').disabled = true;
+  stopped = false;
+  scanCount = 0;
+  setBusy(true);
+  $('stop').hidden = false;
+  $('stop').onclick = () => {
+    stopped = true;
+    $('stop').textContent = '正在停止…';
+  };
   try {
-    for (const file of files) fresh.push(await extract(file, fresh.length));
+    for (const file of files) {
+      if (stopped) break;
+      fresh.push(await extract(file, fresh.length));
+    }
+    if (stopped) throw Error('解析已停止。');
     const result = compare(fresh);
     const counts = fresh.map((f) => Object.keys(f.hits).length);
     if (!result.length)
       throw Error(
         '报告 A / B 分别识别 ' +
           counts.join(' / ') +
-          ' 项，没有共同指标。请检查是否含可选文本或使用手动对读。',
+          ' 项，没有共同指标。请检查扫描清晰度，或尝试全部页面 OCR。',
       );
     documents.forEach((f) => f.doc.destroy());
     documents = fresh;
     parsed = result;
     sessionNotes = {};
+    activeId = null;
     switchMode(true);
+    await storePair(files);
     $('progress').textContent =
-      '报告 A / B 分别识别 ' + counts.join(' / ') + ' 项，共匹配 ' + parsed.length + ' 项。';
+      '报告 A / B 分别识别 ' +
+      counts.join(' / ') +
+      ' 项，共匹配 ' +
+      parsed.length +
+      ' 项。OCR 处理 ' +
+      scanCount +
+      ' 页。';
   } catch (e) {
     fresh.forEach((f) => f.doc.destroy());
     $('progress').textContent =
       '本次未生成结果，原记录保留。' + (e.name === 'PasswordException' ? '请先解锁 PDF。' : e.message);
   } finally {
-    $('parse').disabled = false;
+    engine?.terminate();
+    engine = null;
+    setBusy(false);
+    $('stop').hidden = true;
+    $('stop').textContent = '停止解析';
   }
 };
 let source,
@@ -73,7 +97,9 @@ async function view(pageNo) {
     let center = 0,
       horizontal = 0;
     if (pageNo === hit.page) {
-      const [x, y, r, b] = v.convertToViewportRectangle(hit.box);
+      const [x, y, r, b] = hit.frame
+        ? hit.box.map((z, k) => (k % 2 ? v.height * (1 - z / hit.frame[1]) : (v.width * z) / hit.frame[0]))
+        : v.convertToViewportRectangle(hit.box);
       ctx.fillStyle = 'rgba(255,201,0,.32)';
       ctx.strokeStyle = '#e07c00';
       ctx.lineWidth = 2;
