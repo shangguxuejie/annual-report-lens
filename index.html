@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>年报对读 · Report Lens</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #192f42;
+      background: #f4f6f8;
+      font:
+        14px/1.65 'Segoe UI',
+        'Microsoft YaHei',
+        sans-serif;
+    }
+    header {
+      background: #102b40;
+      color: white;
+    }
+    header > div,
+    main {
+      max-width: 1260px;
+      margin: auto;
+      padding: 0 4%;
+    }
+    header > div,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header > div {
+      min-height: 68px;
+      padding-block: 12px;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 19px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand small {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: #b8d2dc;
+    }
+    .logo {
+      width: 30px;
+      height: 26px;
+      border: 2px solid #6ee1c2;
+      border-radius: 4px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(90deg, transparent 46%, #6ee1c2 46% 54%, transparent 54%);
+    }
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+      color: inherit;
+      padding: 8px 13px;
+      border-radius: 7px;
+      border: 1px solid #d6dfe5;
+      background: white;
+      max-width: 100%;
+    }
+    button,
+    a {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover {
+      border-color: #128471;
+    }
+    header button {
+      background: transparent;
+      color: white;
+      border-color: #587181;
+    }
+    .primary {
+      background: #087868;
+      color: white;
+      border-color: transparent;
+    }
+    header .primary {
+      background: #76e3c9;
+      color: #102b40;
+    }
+    main {
+      padding-block: 32px 60px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 246px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+    .box,
+    aside {
+      background: white;
+      border: 1px solid #dfe5ea;
+      border-radius: 12px;
+    }
+    aside {
+      min-width: 0;
+      padding: 16px 12px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 28px;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    small,
+    .muted,
+    label {
+      color: #607282;
+      font-size: 13px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      color: #087868;
+      font-weight: 700;
+    }
+    aside input {
+      width: 100%;
+      margin: 14px 0;
+    }
+    aside button {
+      display: flex;
+      align-items: center;
+      text-align: left;
+      gap: 10px;
+      width: 100%;
+      border: 0;
+      padding: 13px 10px;
+      margin-bottom: 3px;
+    }
+    aside button:hover,
+    .active {
+      background: #e2f5ef;
+      color: #006953;
+    }
+    aside button small {
+      margin-left: auto;
+      font-size: 11px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      background: #d78b1b;
+      border-radius: 50%;
+      flex: none;
+    }
+    .red {
+      background: #d85a47;
+    }
+    .gray {
+      background: #8595a3;
+    }
+    .green {
+      background: #087868;
+    }
+    .intro {
+      margin-bottom: 22px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .box {
+      padding: 19px 22px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .card {
+      border-top: 4px solid #2663bb;
+    }
+    .card + .card {
+      border-top-color: #e8bc31;
+    }
+    .number {
+      font:
+        600 36px/1.4 'Segoe UI',
+        sans-serif;
+      letter-spacing: -1px;
+      margin-top: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .number small {
+      letter-spacing: 0;
+      font-weight: 400;
+    }
+    .excerpt {
+      background: #f5f7f9;
+      padding: 10px 12px;
+      border-radius: 6px;
+      margin: 14px 0 10px;
+      font:
+        14px/1.6 Georgia,
+        serif;
+    }
+    a {
+      color: #066d64;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .pill {
+      padding: 4px 11px;
+      background: #fff2da;
+      color: #935500;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .pill.red {
+      background: #ffe9e4;
+      color: #a23a27;
+    }
+    .pill.gray {
+      background: #eef1f3;
+      color: #546576;
+    }
+    .pill.green {
+      background: #e2f5ef;
+      color: #087868;
+    }
+    .summary {
+      margin: 16px 0 20px;
+      border-left: 3px solid #198673;
+      padding: 3px 14px;
+      line-height: 1.8;
+    }
+    .matrix {
+      margin: 18px 0;
+      padding-bottom: 8px;
+    }
+    .line {
+      display: grid;
+      grid-template-columns: 100px 1fr 1fr 78px;
+      gap: 16px;
+      border-top: 1px solid #e6eaef;
+      padding: 13px 0;
+      align-items: start;
+    }
+    .line b:last-child {
+      font-size: 13px;
+      color: #a95a11;
+    }
+    .line b.ok:last-child {
+      color: #087868;
+    }
+    .head {
+      border: none;
+      margin-top: 8px;
+      color: #647484;
+      font-size: 12px;
+      padding-bottom: 8px;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      margin-top: 12px;
+    }
+    dialog {
+      border: none;
+      width: min(820px, 96%);
+      border-radius: 14px;
+      color: inherit;
+      padding: 24px;
+    }
+    dialog::backdrop {
+      background: #102b4088;
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+    }
+    label input,
+    label select {
+      display: block;
+      width: 100%;
+      color: #192f42;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #dfe5ea;
+      margin: 18px 0;
+    }
+    #list {
+      max-height: 56vh;
+      overflow: auto;
+    }
+    #detail {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .sub {
+      margin-top: 7px;
+    }
+    footer {
+      margin-top: 14px;
+    }
+    button:focus-visible,
+    a:focus-visible {
+      outline: 3px solid #36b9a2;
+    }
+    @media (max-width: 930px) {
+      .layout {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      #list {
+        display: flex;
+        overflow: auto;
+      }
+      aside button {
+        width: auto;
+        white-space: nowrap;
+      }
+      aside input {
+        margin: 8px 0;
+      }
+      aside {
+        padding: 10px;
+      }
+      .brand small {
+        display: none;
+      }
+      main {
+        padding-top: 16px;
+      }
+      .intro {
+        margin-bottom: 12px;
+      }
+    }
+    @media (max-width: 650px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .line {
+        grid-template-columns: 1fr 1fr;
+        gap: 6px 12px;
+      }
+      .line b:last-child {
+        grid-row: 1;
+        grid-column: 2;
+        text-align: right;
+      }
+      .head {
+        display: none;
+      }
+      .line span:before {
+        content: attr(data-side);
+        display: block;
+        color: #697b89;
+        font-size: 12px;
+      }
+      .box {
+        padding: 15px;
+      }
+      header button {
+        padding: 6px 9px;
+      }
+      h1 {
+        font-size: 23px;
+      }
+      .brand {
+        font-size: 16px;
+      }
+      .logo {
+        display: none;
+      }
+    }
+    @media print {
+      header,
+      aside,
+      button,
+      .intro,
+      footer {
+        display: none;
+      }
+      .layout {
+        display: block;
+      }
+      .box {
+        break-inside: avoid;
+      }
+      main {
+        padding: 0;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <div class="brand"><i class="logo"></i>年报对读 <small>REPORT LENS</small></div>
+      <div class="row">
+        <button id="export">↓ 导出 CSV</button><button class="primary" id="add">＋ 新增对读</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="layout">
+      <aside>
+        <div class="row">
+          <h2>指标目录</h2>
+          <small id="count"></small>
+        </div>
+        <input id="search" type="search" placeholder="搜索指标或机构…" aria-label="搜索" />
+        <div id="list"></div>
+        <hr />
+        <small>示例来自荷兰两家机构的合并年报，数据不代表全球网络。</small>
+      </aside>
+      <section id="detail"></section>
+    </div>
+  </main>
+  <dialog id="modal">
+    <form id="form">
+      <div class="row">
+        <h2 id="title"></h2>
+        <button type="button" id="close">关闭</button>
+      </div>
+      <p class="muted">从两份公开 PDF 手动摘录。请使用相同单位，分别填写统计对象及排除项。</p>
+      <div id="fields"></div>
+      <hr />
+      <div class="row">
+        <small>日期和单位自动核对，范围由研究者判定。</small><button class="primary">保存对读</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    const urls = [
+      'https://kpmg.com/content/dam/kpmgsites/nl/pdf/over-ons/kpmg-Integrated-report-2024-2025.pdf.coredownload.inline.pdf',
+      'https://www.ey.com/content/dam/ey-unified-site/ey-com/nl-nl/campaigns/jaarverslag/documents/2024-2025/ey-annual-review-2024-2025.pdf',
+    ];
+    const names = ['KPMG N.V.', 'EY Nederland B.V.'];
+    function side(i, page, value, quote, scope, unit = '千欧元', extra = 0) {
+      return {
+        org: names[i],
+        url: urls[i],
+        date: i ? '2025-06-30' : '2025-09-30',
+        unit,
+        page,
+        value,
+        quote,
+        scope,
+        extra,
+      };
+    }
+    const samples = [
+      {
+        name: '平均全职当量',
+        en: 'Average FTE',
+        kind: '期间',
+        scope: '不同',
+        reason:
+          'KPMG 包含 170 个权益合伙人全职当量，安永排除了合伙人及承包商。即使扣除这 170 个全职当量，仍需核实承包商范围与统计期间。',
+        s: [
+          side(
+            0,
+            183,
+            4476,
+            'Total FTEs',
+            '含权益合伙人、其他专业人员和支持人员。支持人员含为 KPMG International 工作的人员。',
+            'FTE',
+          ),
+          side(
+            1,
+            87,
+            4373,
+            'excluding individual (non) equity partners/contractors',
+            '客户服务人员 3,850，支持人员 523。排除权益和非权益合伙人及承包商。',
+            'FTE',
+          ),
+        ],
+      },
+      {
+        name: '营业收入',
+        en: 'Revenue',
+        kind: '期间',
+        scope: '待核实',
+        reason:
+          '两侧均未加上其他收入。KPMG 的分部净销售额经内部收入及客户相关费用调整后才与合并收入一致。安永按四条服务线汇总，需另核转付费用的处理。',
+        s: [
+          side(0, 163, 809944, 'Revenue', '合并收入，区别于分部净销售额 738,473 千欧元。', '千欧元', 184),
+          side(
+            1,
+            71,
+            1056044,
+            'Revenu of rendering of services',
+            '提供服务的收入，包含鉴证、税务、咨询和 EY Parthenon。',
+            '千欧元',
+            86,
+          ),
+        ],
+      },
+      {
+        name: '营业利润',
+        en: 'Operating profit',
+        kind: '期间',
+        scope: '不同',
+        reason: '合伙人报酬的列报位置影响营业利润。直接比较这两个利润数或据此计算利润率，可能误判经营表现。',
+        s: [
+          side(
+            0,
+            163,
+            141475,
+            'Operating result',
+            '向合作社支付的费用 129,887 千欧元在税后列示，未从营业利润中扣除。',
+          ),
+          side(
+            1,
+            71,
+            73283,
+            'Operating profit',
+            '营业费用含合伙人服务费 145,462 千欧元，详见附注 7.3。',
+            '千欧元',
+            87,
+          ),
+        ],
+      },
+      ...[
+        ['资产总额', 'Total assets', 569016, 637765, '合并资产总额，含流动与非流动资产。'],
+        [
+          '现金及现金等价物',
+          'Cash and cash equivalents',
+          161908,
+          161166,
+          '合并财务状况表中的现金及现金等价物。',
+        ],
+        ['权益总额', 'Total equity', 31626, 120433, '合并权益合计，不含负债。'],
+        ['负债总额', 'Total liabilities', 537390, 517332, '合并负债总额，含流动与非流动负债。'],
+      ].map(([name, en, a, b, desc]) => ({
+        name,
+        en,
+        kind: '时点',
+        scope: '同类',
+        reason:
+          '两表列示同类项目，但余额相隔三个月。若需同日比较，应另取相同日期的披露，并检查附注中的分类政策。',
+        s: [side(0, 164, a, en, desc), side(1, 72, b, en, desc)],
+      })),
+    ];
+    const $ = (id) => document.getElementById(id),
+      esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+    let custom = [],
+      notes = {},
+      current = 0,
+      edit = false,
+      stored = true;
+    try {
+      ({ custom, notes } = JSON.parse(localStorage.getItem('lens-v1')) || { custom, notes });
+    } catch {
+      stored = false;
+    }
+    const all = () => samples.concat(custom);
+    function save() {
+      try {
+        localStorage.setItem('lens-v1', JSON.stringify({ custom, notes }));
+        stored = true;
+      } catch {
+        stored = false;
+      }
+    }
+    function status(m) {
+      let [a, b] = m.s;
+      if (m.scope === '不同') return ['red', '不宜直接比较'];
+      if (a.unit !== b.unit) return ['gray', '需换算单位'];
+      if (m.scope === '待核实') return ['gray', '范围待核实'];
+      if (a.date !== b.date) return ['amber', m.kind === '时点' ? '时点错位' : '期间错位'];
+      return ['green', '所填条件一致'];
+    }
+    function menu() {
+      let q = $('search').value.toLowerCase().trim(),
+        n = 0;
+      $('list').innerHTML =
+        all()
+          .map((m, i) => {
+            if (![m.name, m.en, ...m.s.flatMap((s) => [s.org, s.quote])].join(' ').toLowerCase().includes(q))
+              return '';
+            n++;
+            return (
+              '<button data-i="' +
+              i +
+              '" class="' +
+              (current === i ? 'active' : '') +
+              '"><i class="dot ' +
+              status(m)[0] +
+              '"></i>' +
+              esc(m.name) +
+              '<small>' +
+              (notes[i]?.done ? '✓ 已复核' : i >= samples.length ? '自建' : '') +
+              '</small></button>'
+            );
+          })
+          .join('') || '<small>没有匹配项</small>';
+      $('count').textContent = n + ' 项';
+    }
+    $('search').oninput = menu;
+    $('list').onclick = (e) => {
+      let b = e.target.closest('button');
+      if (b) {
+        current = +b.dataset.i;
+        render();
+      }
+    };
+    function link(s, p) {
+      return esc(s.url.split('#')[0] + '#page=' + p);
+    }
+    function render() {
+      menu();
+      let m = all()[current],
+        [a, b] = m.s,
+        [color, result] = status(m),
+        note = notes[current] || {};
+      const date = m.kind === '时点' ? '余额日期' : '财年截止日';
+      const rows = [
+        ['报告主体', a.org, b.org, a.org === b.org ? '同名' : '不同主体'],
+        [date, a.date, b.date, a.date === b.date ? '一致' : '错位'],
+        ['计量单位', a.unit, b.unit, a.unit === b.unit ? '一致' : '需换算'],
+        ['统计范围', a.scope, b.scope, m.scope],
+      ];
+      $('detail').innerHTML = `
+ <div class="intro row"><div><div class="eyebrow">${m.en ? 'NL　 /　 FY 2024–25' : '自定义对读'}</div><h1>${esc(m.name)}</h1></div><div class="row">${!m.en ? '<button id="edit">编辑</button>' : ''}<span class="pill ${color}">${result}</span></div></div>
+ <div class="grid">${m.s
+   .map(
+     (
+       s,
+       i,
+     ) => `<article class="box card"><div class="row"><h3>${esc(s.org)}</h3><small>${i ? 'B' : 'A'}</small></div>
+ <div class="number">${Number(s.value).toLocaleString('en-US', { maximumFractionDigits: 10 })} <small>${esc(s.unit)}</small></div>
+ <div class="muted">${date}　${esc(s.date)}</div><div class="excerpt">${esc(s.quote)}</div>
+ <div class="row"><a href="${link(s, s.page)}" target="_blank" rel="noopener noreferrer">查看原文 · PDF 第 ${s.page} 页 ↗</a>${m.en ? '<small>印刷页 ' + (s.page - (i ? 0 : 1)) + '</small>' : ''}</div>
+ ${s.extra ? `<a href="${link(s, s.extra)}" target="_blank" rel="noopener noreferrer">附注 · PDF 第 ${s.extra} 页 ↗</a>` : ''}</article>`,
+   )
+   .join('')}</div>
+ <section class="box matrix"><h2>口径核对</h2><p class="summary">${esc(m.reason)}</p>
+ <div class="line head"><span>核对维度</span><span>A　${esc(a.org)}</span><span>B　${esc(b.org)}</span><span>判断</span></div>
+ ${rows.map(([k, x, y, z]) => `<div class="line"><b>${k}</b><span data-side="A">${esc(x)}</span><span data-side="B">${esc(y)}</span><b class="${['同类', '一致'].includes(z) ? 'ok' : ''}">${z}</b></div>`).join('')}</section>
+ <div class="box"><div class="row"><h2>复核笔记</h2><label style="margin:0"><input style="display:inline;width:auto" id="done" type="checkbox" ${note.done ? 'checked' : ''}> 已复核</label></div>
+ <textarea id="memo" rows="2" placeholder="记录调整方法、疑问或补充证据…">${esc(note.text)}</textarea><small id="saved">${stored ? '仅保存在当前浏览器，可导出全部指标与笔记。' : '浏览器存储不可用，请及时导出。'}</small></div>
+ <footer class="muted">范围判断来自人工核读。工具按所填日期、单位和范围标签提示差异，不验证会计政策或期间长度。若 PDF 未自动跳页，请按 PDF 页码定位。</footer>`;
+      if ($('edit')) $('edit').onclick = () => openForm(true);
+      $('memo').oninput = $('done').onchange = () => {
+        notes[current] = { text: $('memo').value, done: $('done').checked };
+        save();
+        menu();
+        $('saved').textContent = stored ? '已保存到当前浏览器' : '保存失败，请导出';
+      };
+    }
+    function openForm(update) {
+      edit = update;
+      let m = edit ? all()[current] : { s: [{}, {}] };
+      $('title').textContent = edit ? '编辑对读' : '新增对读';
+      function field(k, t, val = '', type = 'text') {
+        return (
+          '<label>' +
+          t +
+          (Array.isArray(type)
+            ? '<select name="' +
+              k +
+              '">' +
+              type.map((o) => '<option ' + (o === val ? 'selected' : '') + '>' + o + '</option>').join('') +
+              '</select>'
+            : '<input required name="' +
+              k +
+              '" type="' +
+              type +
+              '" value="' +
+              esc(val) +
+              '" ' +
+              (type === 'number'
+                ? k.endsWith('page')
+                  ? 'min="1" step="1"'
+                  : 'step="any"'
+                : type === 'url'
+                  ? 'pattern="https?://.+" placeholder="https://…"'
+                  : '') +
+              '>') +
+          '</label>'
+        );
+      }
+      $('fields').innerHTML =
+        field('name', '指标名称', m.name) +
+        field('kind', '时间类型', m.kind, ['期间', '时点']) +
+        '<div class="grid">' +
+        m.s
+          .map(
+            (s, i) =>
+              '<div><hr><h3>报告 ' +
+              (i ? 'B' : 'A') +
+              '</h3>' +
+              [
+                ['org', '报告主体'],
+                ['url', '原文 PDF 链接', 'url'],
+                ['page', 'PDF 页码', 'number'],
+                ['date', '截止日期', 'date'],
+                ['value', '原始数值', 'number'],
+                ['unit', '单位'],
+                ['quote', '原文短摘或行名'],
+                ['scope', '统计范围'],
+              ]
+                .map(([k, t, type]) => field(i + k, t, s[k], type))
+                .join('') +
+              '</div>',
+          )
+          .join('') +
+        '</div>' +
+        field('scope', '范围判断', m.scope, ['待核实', '不同', '同类']) +
+        field('reason', '判断依据与注意事项', m.reason);
+      $('modal').showModal();
+      $('modal').scrollTop = 0;
+    }
+    $('add').onclick = () => openForm(false);
+    $('close').onclick = () => $('modal').close();
+    $('form').onsubmit = (e) => {
+      e.preventDefault();
+      let f = new FormData(e.target),
+        get = (k) => f.get(k).trim();
+      for (let el of e.target.querySelectorAll('input'))
+        if (!el.value.trim()) {
+          el.focus();
+          return;
+        }
+      let m = {
+        name: get('name'),
+        kind: get('kind'),
+        scope: get('scope'),
+        reason: get('reason'),
+        s: [0, 1].map((i) =>
+          Object.fromEntries(
+            'org url page date value unit quote scope'.split(' ').map((k) => [k, get(i + k)]),
+          ),
+        ),
+      };
+      if (!edit) current = all().length;
+      custom[current - samples.length] = m;
+      save();
+      $('modal').close();
+      $('search').value = '';
+      render();
+      window.scrollTo(0, 0);
+    };
+    $('export').onclick = () => {
+      let rows = [
+        [
+          '指标',
+          '判断',
+          '依据',
+          '时间类型',
+          '范围判断',
+          '侧别',
+          '主体',
+          '截止日',
+          '数值',
+          '单位',
+          '统计范围',
+          '原文短摘',
+          'PDF页',
+          '原文',
+          '附注',
+          '已复核',
+          '笔记',
+        ],
+      ];
+      all().forEach((m, i) =>
+        m.s.forEach((s, j) =>
+          rows.push([
+            m.name,
+            status(m)[1],
+            m.reason,
+            m.kind,
+            m.scope,
+            j ? 'B' : 'A',
+            s.org,
+            s.date,
+            s.value,
+            s.unit,
+            s.scope,
+            s.quote,
+            s.page,
+            s.url.split('#')[0] + '#page=' + s.page,
+            s.extra ? s.url + '#page=' + s.extra : '',
+            notes[i]?.done ? '是' : '否',
+            notes[i]?.text || '',
+          ]),
+        ),
+      );
+      const cell = (v) =>
+        '"' +
+        (/^[\s]*[=+@-]/.test(v) && !Number.isFinite(Number(v)) ? "'" : '') +
+        String(v).replaceAll('"', '""') +
+        '"';
+      let a = document.createElement('a');
+      a.href = URL.createObjectURL(
+        new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], {
+          type: 'text/csv;charset=utf-8',
+        }),
+      );
+      a.download = '年报对读.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    };
+    render();
+  </script>
+</html>
