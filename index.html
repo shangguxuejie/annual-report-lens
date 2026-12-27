@@ -409,6 +409,49 @@
         padding: 0;
       }
     }
+
+    #upload {
+      margin-bottom: 20px;
+    }
+    #upload input {
+      width: 100%;
+      padding: 6px;
+    }
+    #upload input::file-selector-button {
+      border: 0;
+      border-radius: 4px;
+      padding: 7px 12px;
+      color: #07695e;
+      background: #def4ef;
+      cursor: pointer;
+    }
+    #viewer {
+      width: min(1200px, 96vw);
+      padding: 16px;
+    }
+    #paper {
+      height: 68vh;
+      overflow: auto;
+      background: #edf1f4;
+      margin-top: 12px;
+    }
+    #paper canvas {
+      display: block;
+      width: 100%;
+      min-width: 680px;
+      margin: auto;
+    }
+    #filename {
+      overflow-wrap: anywhere;
+    }
+    #progress {
+      color: #07695e;
+    }
+    @media print {
+      #upload {
+        display: none;
+      }
+    }
   </style>
   <header>
     <div>
@@ -419,6 +462,33 @@
     </div>
   </header>
   <main>
+    <section class="box" id="upload">
+      <div class="row">
+        <h2>上传年报 · 自动对读</h2>
+        <small>PDF 仅在本机解析，支持可选文字的中英文表格，暂不支持扫描件。</small>
+      </div>
+      <div class="grid">
+        <label>报告 A<input type="file" id="fileA" accept=".pdf,application/pdf" /></label
+        ><label>报告 B<input type="file" id="fileB" accept=".pdf,application/pdf" /></label>
+      </div>
+      <div class="row" style="margin-top: 14px">
+        <div class="row">
+          <button id="parse" class="primary">开始解析</button><button id="switch" hidden></button>
+        </div>
+        <small role="status" id="progress">选择两份 PDF 后，自动匹配同一指标。</small>
+      </div>
+    </section>
+    <dialog id="viewer">
+      <div class="row">
+        <h3 id="filename"></h3>
+        <button onclick="this.closest('dialog').close()">关闭</button>
+      </div>
+      <div class="row">
+        <button id="prev">上一页</button><span id="pageinfo"></span><button id="next">下一页</button
+        ><button id="locate">回到高亮行</button>
+      </div>
+      <div id="paper"></div>
+    </dialog>
     <div class="layout">
       <aside>
         <div class="row">
@@ -428,7 +498,7 @@
         <input id="search" type="search" placeholder="搜索指标或机构…" aria-label="搜索" />
         <div id="list"></div>
         <hr />
-        <small>示例来自荷兰两家机构的合并年报，数据不代表全球网络。</small>
+        <small id="hint">示例来自荷兰两家机构的合并年报，数据不代表全球网络。</small>
       </aside>
       <section id="detail"></section>
     </div>
@@ -571,7 +641,8 @@
     } catch {
       stored = false;
     }
-    const all = () => samples.concat(custom);
+    const all = () => (automatic ? parsed : samples.concat(custom));
+    const records = () => (automatic ? sessionNotes : notes);
     function save() {
       try {
         localStorage.setItem('lens-v1', JSON.stringify({ custom, notes }));
@@ -583,7 +654,10 @@
     function status(m) {
       let [a, b] = m.s;
       if (m.scope === '不同') return ['red', '不宜直接比较'];
+      if (m.auto && [a.unit, b.unit].includes('未识别')) return ['gray', '单位待核实'];
       if (a.unit !== b.unit) return ['gray', '需换算单位'];
+      if (m.auto && a.date !== b.date && ![a.date, b.date].includes('未识别'))
+        return ['amber', m.kind === '时点' ? '时点错位' : '期间错位'];
       if (m.scope === '待核实') return ['gray', '范围待核实'];
       if (a.date !== b.date) return ['amber', m.kind === '时点' ? '时点错位' : '期间错位'];
       return ['green', '所填条件一致'];
@@ -607,7 +681,7 @@
               '"></i>' +
               esc(m.name) +
               '<small>' +
-              (notes[i]?.done ? '✓ 已复核' : i >= samples.length ? '自建' : '') +
+              (records()[i]?.done ? '✓ 已复核' : automatic ? '自动' : i >= samples.length ? '自建' : '') +
               '</small></button>'
             );
           })
@@ -630,16 +704,31 @@
       let m = all()[current],
         [a, b] = m.s,
         [color, result] = status(m),
-        note = notes[current] || {};
+        note = records()[current] || {};
       const date = m.kind === '时点' ? '余额日期' : '财年截止日';
       const rows = [
-        ['报告主体', a.org, b.org, a.org === b.org ? '同名' : '不同主体'],
-        [date, a.date, b.date, a.date === b.date ? '一致' : '错位'],
-        ['计量单位', a.unit, b.unit, a.unit === b.unit ? '一致' : '需换算'],
+        [
+          m.auto ? '报告文件' : '报告主体',
+          a.org,
+          b.org,
+          a.org === b.org ? '同名' : m.auto ? '不同文件' : '不同主体',
+        ],
+        [
+          date,
+          a.date,
+          b.date,
+          [a.date, b.date].includes('未识别') ? '待核实' : a.date === b.date ? '一致' : '错位',
+        ],
+        [
+          '计量单位',
+          a.unit,
+          b.unit,
+          [a.unit, b.unit].includes('未识别') ? '待核实' : a.unit === b.unit ? '一致' : '需换算',
+        ],
         ['统计范围', a.scope, b.scope, m.scope],
       ];
       $('detail').innerHTML = `
- <div class="intro row"><div><div class="eyebrow">${m.en ? 'NL　 /　 FY 2024–25' : '自定义对读'}</div><h1>${esc(m.name)}</h1></div><div class="row">${!m.en ? '<button id="edit">编辑</button>' : ''}<span class="pill ${color}">${result}</span></div></div>
+ <div class="intro row"><div><div class="eyebrow">${m.auto ? 'PDF　 /　 自动提取' : m.en ? 'NL　 /　 FY 2024–25' : '自定义对读'}</div><h1>${esc(m.name)}</h1></div><div class="row">${!m.en ? '<button id="edit">编辑</button>' : ''}<span class="pill ${color}">${result}</span></div></div>
  <div class="grid">${m.s
    .map(
      (
@@ -648,7 +737,7 @@
      ) => `<article class="box card"><div class="row"><h3>${esc(s.org)}</h3><small>${i ? 'B' : 'A'}</small></div>
  <div class="number">${Number(s.value).toLocaleString('en-US', { maximumFractionDigits: 10 })} <small>${esc(s.unit)}</small></div>
  <div class="muted">${date}　${esc(s.date)}</div><div class="excerpt">${esc(s.quote)}</div>
- <div class="row"><a href="${link(s, s.page)}" target="_blank" rel="noopener noreferrer">查看原文 · PDF 第 ${s.page} 页 ↗</a>${m.en ? '<small>印刷页 ' + (s.page - (i ? 0 : 1)) + '</small>' : ''}</div>
+ <div class="row">${m.auto ? '<button data-source="' + i + '">定位原文 · PDF 第 ' + s.page + ' 页 ↗</button>' : `<a href="${link(s, s.page)}" target="_blank" rel="noopener noreferrer">查看原文 · PDF 第 ${s.page} 页 ↗</a>${m.en ? '<small>印刷页 ' + (s.page - (i ? 0 : 1)) + '</small>' : ''}`}</div>
  ${s.extra ? `<a href="${link(s, s.extra)}" target="_blank" rel="noopener noreferrer">附注 · PDF 第 ${s.extra} 页 ↗</a>` : ''}</article>`,
    )
    .join('')}</div>
@@ -656,14 +745,18 @@
  <div class="line head"><span>核对维度</span><span>A　${esc(a.org)}</span><span>B　${esc(b.org)}</span><span>判断</span></div>
  ${rows.map(([k, x, y, z]) => `<div class="line"><b>${k}</b><span data-side="A">${esc(x)}</span><span data-side="B">${esc(y)}</span><b class="${['同类', '一致'].includes(z) ? 'ok' : ''}">${z}</b></div>`).join('')}</section>
  <div class="box"><div class="row"><h2>复核笔记</h2><label style="margin:0"><input style="display:inline;width:auto" id="done" type="checkbox" ${note.done ? 'checked' : ''}> 已复核</label></div>
- <textarea id="memo" rows="2" placeholder="记录调整方法、疑问或补充证据…">${esc(note.text)}</textarea><small id="saved">${stored ? '仅保存在当前浏览器，可导出全部指标与笔记。' : '浏览器存储不可用，请及时导出。'}</small></div>
- <footer class="muted">范围判断来自人工核读。工具按所填日期、单位和范围标签提示差异，不验证会计政策或期间长度。若 PDF 未自动跳页，请按 PDF 页码定位。</footer>`;
+ <textarea id="memo" rows="2" placeholder="记录调整方法、疑问或补充证据…">${esc(note.text)}</textarea><small id="saved">${automatic ? '本次解析记录仅在当前页面有效，刷新或重新解析前请导出。' : stored ? '仅保存在当前浏览器，可导出全部指标与笔记。' : '浏览器存储不可用，请及时导出。'}</small></div>
+ <footer class="muted">${m.auto ? '自动结果来自表格坐标与关键词，未核实的范围需人工确认。' : '范围判断来自人工核读。'}工具按所填日期、单位和范围标签提示差异，不验证会计政策或期间长度。若 PDF 未自动跳页，请按 PDF 页码定位。</footer>`;
       if ($('edit')) $('edit').onclick = () => openForm(true);
       $('memo').oninput = $('done').onchange = () => {
-        notes[current] = { text: $('memo').value, done: $('done').checked };
-        save();
+        records()[current] = { text: $('memo').value, done: $('done').checked };
+        if (!automatic) save();
         menu();
-        $('saved').textContent = stored ? '已保存到当前浏览器' : '保存失败，请导出';
+        $('saved').textContent = automatic
+          ? '已暂存，刷新前请导出'
+          : stored
+            ? '已保存到当前浏览器'
+            : '保存失败，请导出';
       };
     }
     function openForm(update) {
@@ -751,6 +844,7 @@
           ),
         ),
       };
+      if (automatic) switchMode(false);
       if (!edit) current = all().length;
       custom[current - samples.length] = m;
       save();
@@ -797,10 +891,10 @@
             s.scope,
             s.quote,
             s.page,
-            s.url.split('#')[0] + '#page=' + s.page,
+            (m.auto ? s.url : s.url.split('#')[0]) + '#page=' + s.page,
             s.extra ? s.url + '#page=' + s.extra : '',
-            notes[i]?.done ? '是' : '否',
-            notes[i]?.text || '',
+            records()[i]?.done ? '是' : '否',
+            records()[i]?.text || '',
           ]),
         ),
       );
@@ -819,6 +913,13 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
     };
+  </script>
+  <script src="vendor/pdf.js"></script>
+  <script src="vendor/pdf.worker.js"></script>
+  <script src="vendor/cmaps.js"></script>
+  <script src="parser.js"></script>
+  <script src="viewer.js"></script>
+  <script>
     render();
   </script>
 </html>
