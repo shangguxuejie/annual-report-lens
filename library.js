@@ -6,6 +6,7 @@ const dbMessage = '本机存储不可用或空间不足，请导出 CSV。';
 function setBusy(on) {
   busy = on;
   $('importXlsx').disabled = on;
+  $('openProject').disabled = $('packProject').disabled = on;
   if ($('correct')) $('correct').disabled = on;
   for (const key of ['parse', 'archive', 'removePair', 'fileA', 'fileB', 'ocrMode']) $(key).disabled = on;
 }
@@ -36,12 +37,18 @@ function showEntries() {
   const archive = $('archive');
   archive.replaceChildren(new Option('打开本机对读记录…', ''));
   for (const entry of entries) {
-    const opt = new Option(new Date(entry.time).toLocaleString() + ' · ' + entry.names.join(' / '), entry.id);
+    const opt = new Option(
+      (entry.importedAt ? '[导入] ' : '') +
+        new Date(entry.importedAt || entry.time).toLocaleString() +
+        ' · ' +
+        entry.names.join(' / '),
+      entry.id,
+    );
     archive.add(opt);
   }
   archive.hidden = !entries.length;
   archive.value = activeId || '';
-  $('removePair').hidden = !activeId || !automatic;
+  $('packProject').hidden = $('removePair').hidden = !activeId || !automatic;
 }
 function message(text) {
   $('storageStatus').textContent = text;
@@ -55,6 +62,7 @@ async function storePair(files) {
       id,
       time: Date.now(),
       names: files.map((f) => f.name),
+      extracted: structuredClone(documents.map((f) => f.hits)),
       parsed,
       notes: sessionNotes,
       current,
@@ -90,6 +98,18 @@ async function saveReview() {
     message(dbMessage);
   }
 }
+function activatePair(entry, fresh) {
+  source = null;
+  $('paper').replaceChildren();
+  documents.forEach((f) => f.doc.destroy());
+  documents = fresh;
+  activeId = entry.id;
+  parsed = entry.parsed;
+  sessionNotes = entry.notes;
+  switchMode(true);
+  current = entry.current;
+  render();
+}
 async function loadPair(id) {
   const entry = entries.find((e) => e.id === id);
   if (!entry) return;
@@ -103,14 +123,7 @@ async function loadPair(id) {
       fresh.push(await extract(file, i, true));
     }
     await transaction(['settings'], 'readwrite', (s) => s('settings').put(id, 'last'));
-    documents.forEach((f) => f.doc.destroy());
-    documents = fresh;
-    activeId = id;
-    parsed = entry.parsed;
-    sessionNotes = entry.notes;
-    switchMode(true);
-    current = entry.current;
-    render();
+    activatePair(entry, fresh);
     $('progress').textContent = '已恢复 ' + parsed.length + ' 项指标及复核笔记。';
     message('已保存到本机 · 刷新可继续复核');
   } catch {
@@ -158,7 +171,7 @@ async function restoreLibrary() {
   setBusy(true);
   try {
     db = await database();
-    entries = (await read('reviews')).sort((a, b) => b.time - a.time);
+    entries = (await read('reviews')).sort((a, b) => (b.importedAt || b.time) - (a.importedAt || a.time));
     showEntries();
     const id = await read('settings', 'last');
     if (id) await loadPair(id);

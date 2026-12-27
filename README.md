@@ -2,6 +2,19 @@
 
 下载仓库 ZIP，解压后用 Chrome 或 Edge 打开 index.html。无需服务器。点左侧指标切换，点击“查看原文”在线打开机构发布的 PDF。若阅读器忽略跳页参数，使用标出的 PDF 页码或搜索卡片中的英文短摘。
 
+## 迁移或分享研究项目
+
+**工具包需要解压，项目包直接导入。** 每个项目包含当前一对报告，不包含其他本机项目、手动示例或浏览器设置。
+
+1. 发送方打开本机保存的报告对，点击“打包导出项目”，核对文件名、指标数和复核进度，然后下载项目 ZIP。请保留原包，不要重新压缩。
+2. 接收方解压离线工具包或仓库 ZIP，用新版桌面浏览器打开 index.html。点击“导入项目”，选择上一步的 ZIP，检查摘要后确认。无需连接网络、另选 PDF 或重跑 OCR。
+3. 工具会恢复上次选中的指标、原始值和当前值、日期、单位、统计范围、原文短摘、笔记、复核状态、修改历史以及原文页码和高亮坐标。接收方可以继续修订、导出 Excel 或再次打包发回。
+4. 新设备首次导入会沿用项目 ID。若本机已有同一 ID，导入会生成独立副本，原版本不变，两个版本不会自动合并。副本需要重新导出对应的 Excel 模板。只需合并个别指标时，可沿用下方 Excel 批量复核流程。
+
+项目包包含未加密的完整年报和研究记录。分享前请确认可以提供这些材料，只打开可信来源的项目。校验能发现文件损坏，不能验证发送者身份。原始 PDF 和复核数据仅在浏览器本机与导出的项目包内保存。
+
+项目包格式 v1 包含 A.pdf、B.pdf、project.json 与 manifest.json。前两个文件保留原始字节，原文件名保存在 JSON。清单记录页数、格式版本、大小及 SHA-256。项目保存的是结构化提取结果，不含逐页 OCR 全文。新版解析也保留仅一侧有的候选指标，旧版项目只能携带当时已保存的匹配结果。
+
 ## 双 PDF 自动对读
 
 保留解压后的完整目录，用新版桌面 Chrome 打开 index.html。选择 A、B 两份报告，点击“开始解析”。文件在浏览器内处理，不发送到服务器。点击每张卡片的“定位原文”查看高亮行，翻页检查上下文后可点“回到高亮行”。
@@ -14,7 +27,7 @@
 
 每次成功匹配会新增一条本机记录。两份完整 PDF 副本、候选值、定位坐标、当前指标、复核状态和笔记按报告对保存在此浏览器的 IndexedDB 中。看到“已保存到本机”后可刷新页面，继续上次复核，无需重跑 OCR。从上传区的记录菜单切换报告对，点击“删除记录”可移除该记录及其本机副本。
 
-使用同一浏览器配置、同一文件位置打开。记录不会同步到 GitHub 或其他设备。请勿在共享电脑上保存敏感文件。无痕窗口关闭、清理网站数据、空间回收或存储配额不足都可能导致记录不可用。请保留原始文件并定期导出 CSV。
+使用同一浏览器配置、同一文件位置打开。记录不会同步到 GitHub 或其他设备。请勿在共享电脑上保存敏感文件。无痕窗口关闭、清理网站数据、空间回收或存储配额不足都可能导致记录不可用。请定期打包项目并在浏览器之外保留备份。
 
 解析器按坐标重组文本，匹配 13 类常见中英文行名，优先使用合并报表与最新年度列。支持收入、营业利润、资产、现金、权益、负债、平均 FTE、税前利润、员工费用、其他收入、净利润、经营现金流及员工人数。会检查币种和数量级、日期、合并与单体范围，以及部分合伙人和费用列报差异。无法确认的范围保留待核实标记。
 
@@ -52,6 +65,7 @@ python -X utf8 tests/scans.py
 python -m pip install openpyxl
 python -X utf8 tests/revisions.py
 python -X utf8 tests/roundtrip.py
+python -X utf8 tests/projects.py
 ~~~
 
 测试通过界面读取完整的 275 页 KPMG 与 133 页安永报告，检查 11 组匹配、22 个值及其页码、日期、单位和高亮渲染。另以合成中文表格验证当期列在右侧、万元与元、合并与母公司的差异。
@@ -60,10 +74,12 @@ python -X utf8 tests/roundtrip.py
 
 修订测试覆盖两次修改、刷新恢复、恢复原值、修改来源页以及读回下载的 Excel 文件。导回测试使用 openpyxl 修改真实下载的工作簿，覆盖排序、批量复核、旧版兼容、重复导入、冲突拦截、查看原页和刷新恢复。
 
-vendor 内置 ExcelJS 4.4.0 用于离线生成工作簿，许可见 vendor/EXCELJS-LICENSE。另含 Tesseract.js 6.0.1、Tesseract.js Core 6.1.2 和中英文 tessdata 快速模型，见 vendor/TESSERACT-LICENSE 及相关 LICENSE.txt。另含 PDF.js 5.4.624 和 Adobe CMap，许可见 vendor/LICENSE 和 vendor/CMAPS-LICENSE。仅重新构建依赖时需要 Node.js，在仓库根目录执行以下命令。
+项目测试使用两个隔离的离线浏览器环境验证 PDF 原始字节、项目迁移、OCR 坐标、修订、回传副本和损坏文件拒绝。
+
+vendor 内置 JSZip 3.10.2，许可见 vendor/JSZIP-LICENSE。另含 ExcelJS 4.4.0 用于离线生成工作簿，许可见 vendor/EXCELJS-LICENSE。另含 Tesseract.js 6.0.1、Tesseract.js Core 6.1.2 和中英文 tessdata 快速模型，见 vendor/TESSERACT-LICENSE 及相关 LICENSE.txt。另含 PDF.js 5.4.624 和 Adobe CMap，许可见 vendor/LICENSE 和 vendor/CMAPS-LICENSE。仅重新构建依赖时需要 Node.js，在仓库根目录执行以下命令。
 
 ~~~sh
-npm install --prefix .work exceljs@4.4.0 pdfjs-dist@5.4.624 esbuild@0.28.2 tesseract.js@6.0.1 tesseract.js-core@6.1.2 "@tesseract.js-data/eng@1.0.0" "@tesseract.js-data/chi_sim@1.0.0"
+npm install --prefix .work jszip@3.10.2 exceljs@4.4.0 pdfjs-dist@5.4.624 esbuild@0.28.2 tesseract.js@6.0.1 tesseract.js-core@6.1.2 "@tesseract.js-data/eng@1.0.0" "@tesseract.js-data/chi_sim@1.0.0"
 node build.cjs
 ~~~
 

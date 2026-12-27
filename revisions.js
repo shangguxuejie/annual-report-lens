@@ -18,7 +18,7 @@ function revisionHistory(m) {
        h,
        i,
      ) => `<hr><b>第 ${m.history.length - i} 次修订　${esc(h.author)}${h.source ? ' · ' + esc(h.source) : ''}</b>　<small>${new Date(h.at).toLocaleString()}</small>
- <p>${esc(h.why)}</p><ul>${h.changes.map((c) => `<li>${c.side} · ${c.label}　<span class="before">${esc(c.before)}</span> → ${esc(c.after)}</li>`).join('')}</ul>`,
+ <p>${esc(h.why)}</p><ul>${h.changes.map((c) => `<li>${esc(c.side)} · ${esc(c.label)}　<span class="before">${esc(c.before)}</span> → ${esc(c.after)}</li>`).join('')}</ul>`,
    )
    .join('')}</details>`;
 }

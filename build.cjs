@@ -51,3 +51,5 @@ for (const file of ['tesseract.min.js', 'tesseract.min.js.LICENSE.txt', 'worker.
 fs.copyFileSync(modules + 'tesseract.js-core/LICENSE', 'vendor/TESSERACT-LICENSE');
 fs.copyFileSync(modules + 'exceljs/dist/exceljs.min.js', 'vendor/exceljs.min.js');
 fs.copyFileSync(modules + 'exceljs/LICENSE', 'vendor/EXCELJS-LICENSE');
+fs.copyFileSync(modules + 'jszip/dist/jszip.min.js', 'vendor/jszip.min.js');
+fs.copyFileSync(modules + 'jszip/LICENSE.markdown', 'vendor/JSZIP-LICENSE');

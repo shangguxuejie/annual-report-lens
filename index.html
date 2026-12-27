@@ -562,6 +562,11 @@
     <section class="box" id="upload">
       <div class="row">
         <h2>上传年报 · 自动对读</h2>
+        <div class="row">
+          <button id="openProject">导入项目</button><button id="packProject" hidden>打包导出项目</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 8px">
         <small>中英文 OCR 在本机运行。两份原文、结果和复核笔记自动保存在当前浏览器。</small>
       </div>
       <div class="grid">
@@ -588,6 +593,21 @@
         <small id="storageStatus" role="status"></small>
       </div>
     </section>
+    <dialog id="projectDialog" style="max-width: 620px">
+      <div class="row">
+        <h2 id="projectTitle">导入项目</h2>
+        <button id="projectClose">取消</button>
+      </div>
+      <p class="muted sub" id="projectHelp"></p>
+      <label id="projectPicker"
+        >选择项目 ZIP 文件<input type="file" id="projectFile" accept=".zip,application/zip"
+      /></label>
+      <div id="projectSummary" style="margin: 18px 0; overflow-wrap: anywhere"></div>
+      <div class="row">
+        <small id="projectStatus" aria-live="polite"></small
+        ><button id="projectGo" class="primary" hidden></button>
+      </div>
+    </dialog>
     <dialog id="viewer">
       <div class="row">
         <h3 id="filename"></h3>
@@ -1110,6 +1130,8 @@
   <script src="vendor/exceljs.min.js"></script>
   <script src="excel.js"></script>
   <script src="import.js"></script>
+  <script src="vendor/jszip.min.js"></script>
+  <script src="project.js"></script>
   <script>
     render();
     restoreLibrary();
